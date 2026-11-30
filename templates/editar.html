@@ -20,6 +20,10 @@
         <input type="email" name="email" class="ik-input" value="{{ reserva[2] }}" required>
       </div>
       <div>
+        <label class="ik-label">WhatsApp / Teléfono</label>
+        <input type="tel" name="telefono" class="ik-input" value="{{ reserva[10] if reserva|length > 10 and reserva[10] else '' }}" placeholder="Ej: 3001234567">
+      </div>
+      <div>
         <label class="ik-label">Idea del tatuaje</label>
         <input type="text" name="idea" class="ik-input" value="{{ reserva[3] }}" required>
       </div>

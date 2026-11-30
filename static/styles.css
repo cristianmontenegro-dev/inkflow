@@ -768,6 +768,125 @@ ul, ol { list-style: none; }
 }
 .ik-reveal.visible { opacity: 1; transform: translateY(0); }
 
+/* --- GALLERY OVERLAY & LIGHTBOX MODAL --- */
+.ik-gallery__media {
+  position: relative;
+  overflow: hidden;
+}
+.ik-gallery__overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 6, 8, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.3s var(--ease);
+  backdrop-filter: blur(4px);
+}
+.ik-gallery__overlay span {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  padding: 0.5rem 1rem;
+  border-radius: 50px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.ik-gallery__item:hover .ik-gallery__overlay { opacity: 1; }
+
+.ik-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+.ik-modal.open { display: flex; }
+.ik-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(8px);
+}
+.ik-modal__content {
+  position: relative;
+  z-index: 1;
+  max-width: 460px;
+  width: 100%;
+  padding: 1.5rem;
+  text-align: center;
+  animation: ik-fadeUp 0.35s var(--ease) forwards;
+}
+.ik-modal__content:hover { transform: none; }
+.ik-modal__close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-subtle);
+  color: #fff;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.ik-modal__close:hover { background: var(--accent); border-color: var(--accent); }
+.ik-modal__img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  margin-bottom: 1rem;
+}
+.ik-modal__title {
+  font-family: var(--font-heading);
+  font-size: 1.3rem;
+  margin-bottom: 1.25rem;
+  color: var(--text-main);
+}
+
+/* --- DEPOSIT SUGGESTION CHIP --- */
+.ik-chip {
+  background: var(--accent-soft);
+  border: 1px solid rgba(230, 57, 70, 0.3);
+  color: var(--accent-hover);
+  padding: 0.3rem 0.85rem;
+  border-radius: 50px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  font-family: var(--font-body);
+}
+.ik-chip:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* --- LOYALTY PROGRESS BAR & VIP STAT --- */
+.ik-progress {
+  width: 100%;
+  max-width: 360px;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  margin: 1rem auto 0.75rem;
+  overflow: hidden;
+}
+.ik-progress__bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--green), var(--green-light));
+  border-radius: 999px;
+  transition: width 0.8s var(--ease);
+}
+.ik-stat--vip::after { background: var(--blue); }
+
 /* --- LIGHT MODE --- */
 [data-theme="light"] {
   --bg-deep: #f7f7f9;

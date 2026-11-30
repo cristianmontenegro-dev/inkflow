@@ -19,10 +19,20 @@
 
   {% if email %}
     <!-- LOYALTY -->
+    {% set progreso = (total_completados % 5) if (total_completados > 0 and total_completados % 5 != 0) else (5 if total_completados >= 5 else 0) %}
     <div class="ik-loyalty ik-reveal">
       <h2 class="ik-loyalty__title">⭐ Programa de Lealtad ⭐</h2>
       <p class="ik-loyalty__count">Llevas <strong>{{ total_completados }}</strong> tatuajes con nosotros.</p>
-      <p class="ik-loyalty__hint">¡Al llegar a 5, te ganas un flash exclusivo gratis!</p>
+      <div class="ik-progress">
+        <div class="ik-progress__bar" style="width: {{ (progreso / 5 * 100) | int }}%;"></div>
+      </div>
+      <p class="ik-loyalty__hint">
+        {% if total_completados >= 5 and total_completados % 5 == 0 %}
+          🎉 ¡Felicidades! Ya desbloqueaste tu flash exclusivo gratis. Escríbenos para reclamarlo.
+        {% else %}
+          Te faltan <strong>{{ 5 - (total_completados % 5) }}</strong> tatuajes para ganar un flash exclusivo gratis ({{ total_completados % 5 }}/5).
+        {% endif %}
+      </p>
     </div>
 
     {% if reservas %}
@@ -43,6 +53,9 @@
             <span class="ik-badge ik-badge--done">COMPLETADA</span>
           {% else %}
             <span class="ik-badge ik-badge--pending">PENDIENTE</span>
+            {% if reserva[8] != 1 and config and config[6] %}
+              <a href="{{ config[6] }}" target="_blank" class="ik-btn ik-btn--primary ik-btn--sm">💳 Pagar Depósito</a>
+            {% endif %}
           {% endif %}
           {% if reserva[8] == 1 %}
             <span class="ik-badge ik-badge--paid">ABONO OK</span>

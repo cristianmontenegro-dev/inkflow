@@ -39,6 +39,10 @@
       <h4 class="ik-stat__label">Ingresos Totales</h4>
       <p class="ik-stat__value ik-stat__value--gold">${{ "{:,.0f}".format(ingresos_totales) }}</p>
     </div>
+    <div class="ik-stat ik-stat--vip">
+      <h4 class="ik-stat__label">Lista VIP</h4>
+      <p class="ik-stat__value">{{ total_vip }}</p>
+    </div>
   </div>
 
   <!-- CHART -->
@@ -52,14 +56,31 @@
   <!-- FILTER -->
   <div class="ik-card ik-card--compact" style="margin-bottom: 2rem;">
     <div class="ik-filter">
-      <span class="ik-filter__label">📅 Filtrar citas por fecha</span>
-      <form method="GET" action="/admin" class="ik-filter" style="flex: 0;">
+      <span class="ik-filter__label">🔍 Buscar o filtrar citas</span>
+      <form method="GET" action="/admin" class="ik-filter" style="flex: 2; justify-content: flex-end;">
+        <input type="text" name="q" value="{{ busqueda or '' }}" placeholder="Nombre, idea, email o WhatsApp..." class="ik-input" style="max-width: 260px; flex: 1;">
         <input type="date" name="fecha" value="{{ fecha_filtro or '' }}" class="ik-input">
-        <button type="submit" class="ik-btn ik-btn--primary ik-btn--sm">Buscar</button>
-        {% if fecha_filtro %}<a href="/admin" style="color: var(--text-muted); font-size: 0.85rem; white-space: nowrap;">Limpiar ❌</a>{% endif %}
+        <button type="submit" class="ik-btn ik-btn--primary ik-btn--sm">Filtrar</button>
+        {% if fecha_filtro or busqueda %}<a href="/admin" style="color: var(--text-muted); font-size: 0.85rem; white-space: nowrap;">Limpiar ❌</a>{% endif %}
       </form>
     </div>
   </div>
+
+  <!-- ALERTA SI FALTA LINK DE PAGO -->
+  {% if not config[6] %}
+  <div class="ik-card ik-card--compact" style="margin-bottom: 2rem; border-color: rgba(230, 57, 70, 0.45); background: rgba(230, 57, 70, 0.08);">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.9rem;">
+      <div>
+        <h3 style="color: var(--text-main); font-size: 1.05rem; font-weight: 700;">⚠️ Configura tu Link de Pago para empezar a cobrar</h3>
+        <p style="color: var(--text-muted); font-size: 0.88rem; margin-top: 0.25rem;">Pega aquí tu link de Wompi, Bold, MercadoPago o Nequi para que se envíe automáticamente por WhatsApp.</p>
+      </div>
+    </div>
+    <form action="/guardar-link-pago" method="POST" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <input type="url" name="link_pago" id="quick-link-pago" class="ik-input" placeholder="https://checkout.wompi.co/l/tu-link..." required style="flex: 1; min-width: 240px;">
+      <button type="submit" class="ik-btn ik-btn--primary ik-btn--sm">Guardar Link 💳</button>
+    </form>
+  </div>
+  {% endif %}
 
   <!-- BOOKING LIST -->
   {% if lista_reservas %}
@@ -70,7 +91,9 @@
         <span class="ik-item__name">{{ reserva[1] }}</span>
         <span class="ik-item__detail">{{ reserva[3] }}</span>
         <span class="ik-item__meta">
-          📅 {{ reserva[4] }} &nbsp;🕒 {{ reserva[5] }}<br>
+          📅 {{ reserva[4] }} &nbsp;🕒 {{ reserva[5] }}
+          {% if reserva|length > 10 and reserva[10] %}&nbsp;·&nbsp; 📱 {{ reserva[10] }}{% endif %}
+          <br>
           <strong>💰 Total: ${{ "{:,.0f}".format(reserva[6] or 0) }}</strong> &nbsp;·&nbsp;
           <span style="color: var(--gold);">💵 Depósito: ${{ "{:,.0f}".format(reserva[7] or 0) }}</span>
         </span>
@@ -81,8 +104,13 @@
         {% if reserva[8] == 1 %}
           <span class="ik-badge ik-badge--paid">💸 Pagado</span>
         {% else %}
-          <a href="https://wa.me/57{{ reserva[2] | replace('+', '') }}?text=Hola%20{{ reserva[1] }},%20soy%20{{ config[1] }}.%20Para%20confirmar%20tu%20cita%20del%20{{ reserva[4] }}%20a%20las%20{{ reserva[5] }},%20por%20favor%20abona%20el%20dep%C3%B3sito%20de%20${{ reserva[7] }}%20en%20este%20link:%20{{ config[6] }}"
-             target="_blank" class="ik-btn ik-btn--whatsapp ik-btn--sm">💳 Link Pago</a>
+          {% if config[6] %}
+            <a href="{{ link_whatsapp_pago(reserva, config) }}"
+               target="_blank" class="ik-btn ik-btn--whatsapp ik-btn--sm">💳 Link Pago</a>
+            <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-copy-msg" data-msg="{{ mensaje_cobro_wa(reserva, config) }}" title="Copiar mensaje con link">📋 Copiar</button>
+          {% else %}
+            <a href="#quick-link-pago" onclick="document.getElementById('quick-link-pago').focus();" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Primero guarda tu link de pago">⚠️ Falta Link</a>
+          {% endif %}
           <a href="/pagar_deposito/{{ reserva[0] }}" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--gold" title="Marcar como pagado">💵 Manual</a>
         {% endif %}
 
@@ -105,6 +133,7 @@
   <div style="margin-top: 2.5rem; margin-bottom: 3rem; display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;">
     <a href="/" class="ik-btn ik-btn--ghost">← Volver al inicio</a>
     <a href="/historial" class="ik-btn ik-btn--ghost ik-btn--green-text">📜 Ver historial</a>
+    <a href="/exportar-csv" class="ik-btn ik-btn--ghost ik-btn--blue">📊 Exportar Excel (.csv)</a>
     <a href="/exportar" class="ik-btn ik-btn--ghost ik-btn--gold">📥 Exportar (.txt)</a>
   </div>
 

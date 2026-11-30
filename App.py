@@ -2,12 +2,22 @@ from flask import Flask, render_template, request, redirect, url_for, session, f
 import sqlite3
 import os
 import io
+import csv
+import re
+from urllib.parse import quote
 import cloudinary
 import cloudinary.uploader
 from datetime import datetime
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'inkflow_super_secreto_2026')
+DB_PATH = os.environ.get('DATABASE_PATH', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inkflow.db'))
+
+def get_db():
+    return sqlite3.connect(DB_PATH)
 
 # --- CONFIGURACIÓN DE CLOUDINARY ---
 cloudinary.config( 
@@ -19,7 +29,7 @@ cloudinary.config(
 
 # --- 1. INICIALIZACIÓN DE LA BASE DE DATOS ---
 def init_db():
-    conn = sqlite3.connect('inkflow.db')
+    conn = get_db()
     cursor = conn.cursor()
     
     # Tabla de Reservas
@@ -34,9 +44,14 @@ def init_db():
             precio REAL DEFAULT 0,
             deposito REAL DEFAULT 0,
             pagado BOOLEAN DEFAULT 0,
-            estado TEXT DEFAULT 'pendiente'
+            estado TEXT DEFAULT 'pendiente',
+            telefono TEXT DEFAULT ''
         )
     ''')
+    cursor.execute("PRAGMA table_info(reservas)")
+    columnas_reservas = [col[1] for col in cursor.fetchall()]
+    if 'telefono' not in columnas_reservas:
+        cursor.execute("ALTER TABLE reservas ADD COLUMN telefono TEXT DEFAULT ''")
     
     # Tabla de Flashes (Galería)
     cursor.execute('''
@@ -91,16 +106,53 @@ def init_db():
 
 init_db()
 
+# --- HELPERS DE WHATSAPP Y PAGOS ---
+def limpiar_telefono_wa(telefono):
+    digitos = re.sub(r'\D', '', telefono or '')
+    if not digitos:
+        return ''
+    if len(digitos) == 10 and digitos.startswith('3'):
+        return '57' + digitos
+    return digitos
+
+@app.context_processor
+def utility_processor():
+    def mensaje_cobro_wa(reserva, config):
+        nombre = (reserva[1] or '').strip()
+        artista = (config[1] or '').strip()
+        fecha = reserva[4] or ''
+        hora = reserva[5] or ''
+        deposito = float(reserva[7] or 0)
+        link_pago = (config[6] or '').strip()
+        return (
+            f"Hola {nombre}, soy {artista}. "
+            f"Para confirmar tu cita del {fecha} a las {hora}, "
+            f"por favor abona el depósito de ${deposito:,.0f} en este link: {link_pago}"
+        )
+
+    def link_whatsapp_pago(reserva, config):
+        tel = limpiar_telefono_wa(reserva[10] if len(reserva) > 10 else '')
+        texto = quote(mensaje_cobro_wa(reserva, config), safe='')
+        if tel:
+            return f"https://wa.me/{tel}?text={texto}"
+        return f"https://wa.me/?text={texto}"
+
+    return dict(
+        mensaje_cobro_wa=mensaje_cobro_wa,
+        link_whatsapp_pago=link_whatsapp_pago,
+        limpiar_telefono_wa=limpiar_telefono_wa
+    )
+
 # ==========================================
 # 2. RUTAS PÚBLICAS (CLIENTES)
 # ==========================================
 
 @app.route('/')
 def inicio():
-    conn = sqlite3.connect('inkflow.db')
+    conn = get_db()
     cursor = conn.cursor()
     
-    cursor.execute("SELECT * FROM flashes")
+    cursor.execute("SELECT * FROM flashes ORDER BY id DESC")
     flashes = cursor.fetchall()
     
     cursor.execute("SELECT * FROM resenas ORDER BY id DESC LIMIT 3") 
@@ -111,59 +163,99 @@ def inicio():
     config = cursor.fetchone()
     
     conn.close()
-    return render_template('index.html', lista_flashes=flashes, lista_resenas=resenas, config=config)
+    reserva_reciente = session.pop('reserva_reciente', None)
+    return render_template('index.html', lista_flashes=flashes, lista_resenas=resenas, config=config, reserva_reciente=reserva_reciente)
 
 @app.route('/reservar', methods=['POST'])
 def reservar():
     # Datos del formulario
-    nombre = request.form.get('nombre')
-    email = request.form.get('email')
-    idea = request.form.get('idea')
-    fecha = request.form.get('fecha')
-    hora = request.form.get('hora')
-    precio = request.form.get('precio')
-    deposito = request.form.get('deposito')
+    nombre = (request.form.get('nombre') or '').strip()
+    email = (request.form.get('email') or '').strip().lower()
+    telefono = (request.form.get('telefono') or '').strip()
+    idea = (request.form.get('idea') or '').strip()
+    fecha = (request.form.get('fecha') or '').strip()
+    hora = (request.form.get('hora') or '').strip()
+
+    if not all([nombre, email, idea, fecha, hora]):
+        flash('❌ Por favor completa todos los campos obligatorios.', 'error')
+        return redirect(url_for('inicio') + '#reservar')
+
+    try:
+        precio = float(request.form.get('precio') or 0)
+        deposito = float(request.form.get('deposito') or 0)
+    except ValueError:
+        flash('❌ Error: El presupuesto y el depósito deben ser valores numéricos.', 'error')
+        return redirect(url_for('inicio') + '#reservar')
+
+    if precio < 0 or deposito < 0:
+        flash('❌ Error: Los montos no pueden ser negativos.', 'error')
+        return redirect(url_for('inicio') + '#reservar')
+
+    if precio > 0 and deposito > precio:
+        flash('❌ Error: El depósito no puede ser mayor al presupuesto total.', 'error')
+        return redirect(url_for('inicio') + '#reservar')
     
     # Validación de fecha
     hoy = datetime.now().strftime('%Y-%m-%d')
     if fecha < hoy:
         flash('❌ Error: No puedes reservar en el pasado.', 'error')
-        return redirect(url_for('inicio'))
+        return redirect(url_for('inicio') + '#reservar')
         
-    conn = sqlite3.connect('inkflow.db')
+    conn = get_db()
     cursor = conn.cursor()
+
+    # Evitar doble reserva en la misma fecha y hora
+    cursor.execute(
+        "SELECT id FROM reservas WHERE fecha = ? AND hora = ? AND estado = 'pendiente'",
+        (fecha, hora)
+    )
+    if cursor.fetchone():
+        conn.close()
+        flash('⚠️ Ese horario ya está reservado. Por favor elige otra hora o fecha.', 'error')
+        return redirect(url_for('inicio') + '#reservar')
+
     cursor.execute("""
-        INSERT INTO reservas (nombre, email, idea, fecha, hora, precio, deposito) 
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (nombre, email, idea, fecha, hora, precio, deposito))
+        INSERT INTO reservas (nombre, email, idea, fecha, hora, precio, deposito, telefono) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, (nombre, email, idea, fecha, hora, precio, deposito, telefono))
     conn.commit()
     conn.close()
+
+    session['reserva_reciente'] = {
+        'nombre': nombre,
+        'fecha': fecha,
+        'hora': hora,
+        'deposito': deposito
+    }
     
-    flash('¡Tu cita ha sido agendada! No olvides abonar el depósito. 🖤', 'success')
-    return redirect(url_for('inicio'))
+    flash('¡Tu cita ha sido agendada! Completa el depósito para asegurar tu cupo. 🖤', 'success')
+    return redirect(url_for('inicio') + '#reservar')
 
 @app.route('/mi-perfil', methods=['GET', 'POST'])
 def mi_perfil():
     reservas_cliente = []
     total_completados = 0
     email_buscado = ""
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM configuracion WHERE id = 1")
+    config = cursor.fetchone()
     
     if request.method == 'POST':
-        email_buscado = request.form.get('email')
+        email_buscado = (request.form.get('email') or '').strip().lower()
         
-        conn = sqlite3.connect('inkflow.db')
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM reservas WHERE email = ? ORDER BY fecha DESC", (email_buscado,))
+        cursor.execute("SELECT * FROM reservas WHERE LOWER(email) = ? ORDER BY fecha DESC", (email_buscado,))
         reservas_cliente = cursor.fetchall()
         
-        cursor.execute("SELECT COUNT(*) FROM reservas WHERE email = ? AND estado = 'completada'", (email_buscado,))
+        cursor.execute("SELECT COUNT(*) FROM reservas WHERE LOWER(email) = ? AND estado = 'completada'", (email_buscado,))
         total_completados = cursor.fetchone()[0]
-        conn.close()
         
         if not reservas_cliente:
             flash('No encontramos reservas con ese correo. ¡Anímate a agendar tu primera cita!', 'error')
-            
-    return render_template('perfil.html', reservas=reservas_cliente, total_completados=total_completados, email=email_buscado)
+
+    conn.close()
+    return render_template('perfil.html', reservas=reservas_cliente, total_completados=total_completados, email=email_buscado, config=config)
 
 @app.route('/dejar-resena', methods=['GET', 'POST'])
 def dejar_resena():
@@ -215,14 +307,23 @@ def admin():
     if not session.get('logged_in'):
         return redirect(url_for('login'))
     
-    fecha_filtro = request.args.get('fecha')
-    conn = sqlite3.connect('inkflow.db')
+    fecha_filtro = (request.args.get('fecha') or '').strip()
+    busqueda = (request.args.get('q') or '').strip()
+    conn = get_db()
     cursor = conn.cursor()
     
+    query = "SELECT * FROM reservas WHERE estado = 'pendiente'"
+    params = []
     if fecha_filtro:
-        cursor.execute("SELECT * FROM reservas WHERE fecha = ? AND estado = 'pendiente'", (fecha_filtro,))
-    else:
-        cursor.execute("SELECT * FROM reservas WHERE estado = 'pendiente'")
+        query += " AND fecha = ?"
+        params.append(fecha_filtro)
+    if busqueda:
+        query += " AND (LOWER(nombre) LIKE ? OR LOWER(email) LIKE ? OR LOWER(idea) LIKE ? OR telefono LIKE ?)"
+        like = f"%{busqueda.lower()}%"
+        params.extend([like, like, like, f"%{busqueda}%"])
+    query += " ORDER BY fecha ASC, hora ASC"
+
+    cursor.execute(query, tuple(params))
     reservas = cursor.fetchall()
 
     cursor.execute("SELECT COUNT(*) FROM reservas WHERE estado = 'pendiente'")
@@ -234,23 +335,26 @@ def admin():
     cursor.execute("SELECT SUM(precio) FROM reservas WHERE estado = 'completada'")
     ingresos_totales = cursor.fetchone()[0] or 0
 
-    cursor.execute("SELECT * FROM flashes")
+    cursor.execute("SELECT COUNT(*) FROM suscriptores")
+    total_vip = cursor.fetchone()[0]
+
+    cursor.execute("SELECT * FROM flashes ORDER BY id DESC")
     flashes = cursor.fetchall()
     
-    cursor.execute("SELECT fecha, precio FROM reservas WHERE estado = 'completada' ORDER BY fecha ASC LIMIT 5")
+    cursor.execute("SELECT fecha, SUM(precio) FROM reservas WHERE estado = 'completada' GROUP BY fecha ORDER BY fecha ASC LIMIT 7")
     datos_grafico = cursor.fetchall()
     fechas_grafico = [fila[0] for fila in datos_grafico]
     precios_grafico = [fila[1] for fila in datos_grafico]
     
-    # Traemos la configuración (para el link de Wompi)
     cursor.execute("SELECT * FROM configuracion WHERE id = 1")
     config = cursor.fetchone()
     
     conn.close()
     
     return render_template('admin.html', lista_reservas=reservas, lista_flashes=flashes, 
-                           fecha_filtro=fecha_filtro, total_pendientes=total_pendientes, 
-                           total_completadas=total_completadas, ingresos_totales=ingresos_totales,
+                           fecha_filtro=fecha_filtro, busqueda=busqueda,
+                           total_pendientes=total_pendientes, total_completadas=total_completadas,
+                           ingresos_totales=ingresos_totales, total_vip=total_vip,
                            fechas_grafico=fechas_grafico, precios_grafico=precios_grafico, config=config)
 
 @app.route('/completar/<int:id>')
@@ -308,14 +412,15 @@ def editar(id):
     cursor = conn.cursor()
 
     if request.method == 'POST':
-        nombre = request.form.get('nombre')
-        email = request.form.get('email')
-        idea = request.form.get('idea')
-        fecha = request.form.get('fecha')
-        hora = request.form.get('hora')
+        nombre = (request.form.get('nombre') or '').strip()
+        email = (request.form.get('email') or '').strip()
+        telefono = (request.form.get('telefono') or '').strip()
+        idea = (request.form.get('idea') or '').strip()
+        fecha = (request.form.get('fecha') or '').strip()
+        hora = (request.form.get('hora') or '').strip()
         cursor.execute("""
-            UPDATE reservas SET nombre = ?, email = ?, idea = ?, fecha = ?, hora = ? WHERE id = ?
-        """, (nombre, email, idea, fecha, hora, id))
+            UPDATE reservas SET nombre = ?, email = ?, telefono = ?, idea = ?, fecha = ?, hora = ? WHERE id = ?
+        """, (nombre, email, telefono, idea, fecha, hora, id))
         conn.commit()
         conn.close()
         flash('Reserva actualizada correctamente. ✏️', 'success')
@@ -324,6 +429,9 @@ def editar(id):
         cursor.execute("SELECT * FROM reservas WHERE id = ?", (id,))
         reserva = cursor.fetchone()
         conn.close()
+        if not reserva:
+            flash('❌ La reserva no existe o fue eliminada.', 'error')
+            return redirect(url_for('admin'))
         return render_template('editar.html', reserva=reserva)
 
 # ==========================================
@@ -334,26 +442,31 @@ def editar(id):
 def subir_flash():
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    titulo = request.form.get('titulo')
-    archivo = request.files['imagen']
+    titulo = (request.form.get('titulo') or '').strip()
+    archivo = request.files.get('imagen')
     
-    if archivo and archivo.filename != '':
-        resultado = cloudinary.uploader.upload(archivo)
-        url_imagen = resultado['secure_url']
-        
-        conn = sqlite3.connect('inkflow.db')
-        cursor = conn.cursor()
-        cursor.execute("INSERT INTO flashes (titulo, imagen) VALUES (?, ?)", (titulo, url_imagen))
-        conn.commit()
-        conn.close()
-        flash('¡Flash subido con éxito! 🎨', 'success')
+    if archivo and archivo.filename != '' and titulo:
+        try:
+            resultado = cloudinary.uploader.upload(archivo)
+            url_imagen = resultado['secure_url']
+            
+            conn = get_db()
+            cursor = conn.cursor()
+            cursor.execute("INSERT INTO flashes (titulo, imagen) VALUES (?, ?)", (titulo, url_imagen))
+            conn.commit()
+            conn.close()
+            flash('¡Flash subido con éxito! 🎨', 'success')
+        except Exception as e:
+            flash(f'❌ Error al subir la imagen a Cloudinary: {e}', 'error')
+    else:
+        flash('❌ Debes incluir un título y una imagen válida.', 'error')
     return redirect(url_for('admin'))
 
 @app.route('/borrar_flash/<int:id>')
 def borrar_flash(id):
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    conn = sqlite3.connect('inkflow.db')
+    conn = get_db()
     cursor = conn.cursor()
     cursor.execute("DELETE FROM flashes WHERE id = ?", (id,))
     conn.commit()
@@ -365,9 +478,9 @@ def borrar_flash(id):
 def exportar():
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    conn = sqlite3.connect('inkflow.db')
+    conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT nombre, email, idea, fecha, hora, precio, deposito, pagado, estado FROM reservas")
+    cursor.execute("SELECT nombre, email, idea, fecha, hora, precio, deposito, pagado, estado, telefono FROM reservas ORDER BY fecha DESC")
     reservas = cursor.fetchall()
     conn.close()
     
@@ -375,12 +488,39 @@ def exportar():
     output.write("=== REPORTE FINANCIERO INKFLOW ===\n\n")
     for r in reservas:
         estado_pago = "Pagado" if r[7] == 1 else "Pendiente"
-        output.write(f"Cliente: {r[0]} | Email: {r[1]} | Idea: {r[2]}\n")
-        output.write(f"Fecha: {r[3]} {r[4]} | Total: ${r[5]} | Depósito: ${r[6]} ({estado_pago}) | Cita: {r[8]}\n")
+        tel = r[9] or "N/A"
+        output.write(f"Cliente: {r[0]} | Email: {r[1]} | Tel: {tel} | Idea: {r[2]}\n")
+        output.write(f"Fecha: {r[3]} {r[4]} | Total: ${r[5]:,.0f} | Depósito: ${r[6]:,.0f} ({estado_pago}) | Cita: {r[8]}\n")
         output.write("-" * 50 + "\n")
         
     return Response(output.getvalue(), mimetype="text/plain",
                     headers={"Content-Disposition": "attachment;filename=reporte_inkflow.txt"})
+
+@app.route('/exportar-csv')
+def exportar_csv():
+    if not session.get('logged_in'):
+        return redirect(url_for('login'))
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, nombre, email, telefono, idea, fecha, hora, precio, deposito, pagado, estado FROM reservas ORDER BY fecha DESC")
+    reservas = cursor.fetchall()
+    conn.close()
+
+    output = io.StringIO()
+    output.write('\ufeff')  # BOM UTF-8 para abrir perfecto en Excel
+    writer = csv.writer(output)
+    writer.writerow(['ID', 'Cliente', 'Email', 'WhatsApp', 'Idea', 'Fecha', 'Hora', 'Total (COP)', 'Depósito (COP)', 'Abono', 'Estado'])
+    for r in reservas:
+        writer.writerow([
+            r[0], r[1], r[2], r[3] or '', r[4], r[5], r[6],
+            r[7] or 0, r[8] or 0, 'Pagado' if r[9] == 1 else 'Pendiente', r[10]
+        ])
+
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment;filename=reporte_inkflow.csv"}
+    )
 
 @app.route('/configuracion', methods=['GET', 'POST'])
 def configuracion():
@@ -391,12 +531,14 @@ def configuracion():
     cursor = conn.cursor()
     
     if request.method == 'POST':
-        nombre = request.form.get('nombre_artista')
-        bio = request.form.get('biografia')
-        insta = request.form.get('instagram')
-        wpp = request.form.get('whatsapp')
-        titulo = request.form.get('titulo_principal')
-        link_pago = request.form.get('link_pago')
+        nombre = (request.form.get('nombre_artista') or '').strip()
+        bio = (request.form.get('biografia') or '').strip()
+        insta = (request.form.get('instagram') or '').strip().lstrip('@')
+        wpp = (request.form.get('whatsapp') or '').strip()
+        titulo = (request.form.get('titulo_principal') or '').strip()
+        link_pago = (request.form.get('link_pago') or '').strip()
+        if link_pago and not link_pago.startswith(('http://', 'https://')):
+            link_pago = 'https://' + link_pago
         
         cursor.execute("""
             UPDATE configuracion SET nombre_artista = ?, biografia = ?, instagram = ?, whatsapp = ?, titulo_principal = ?, link_pago = ? WHERE id = 1
@@ -410,6 +552,21 @@ def configuracion():
     conn.close()
     
     return render_template('configuracion.html', config=config)
+
+@app.route('/guardar-link-pago', methods=['POST'])
+def guardar_link_pago():
+    if not session.get('logged_in'):
+        return redirect(url_for('login'))
+    link_pago = (request.form.get('link_pago') or '').strip()
+    if link_pago and not link_pago.startswith(('http://', 'https://')):
+        link_pago = 'https://' + link_pago
+    conn = sqlite3.connect('inkflow.db')
+    cursor = conn.cursor()
+    cursor.execute("UPDATE configuracion SET link_pago = ? WHERE id = 1", (link_pago,))
+    conn.commit()
+    conn.close()
+    flash('¡Link de pago guardado! Ya puedes enviarlo a tus clientes. 💳', 'success')
+    return redirect(url_for('admin'))
 
 @app.route('/suscribirse', methods=['POST'])
 def suscribirse():
@@ -431,4 +588,5 @@ def pagina_no_encontrada(error):
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port, debug=True)
+    debug_mode = os.environ.get('FLASK_DEBUG', 'false').lower() == 'true'
+    app.run(host='0.0.0.0', port=port, debug=debug_mode)
