@@ -105,25 +105,48 @@
   <!-- BOOKING FORM -->
   <section class="ik-narrow ik-reveal" id="reservar" style="padding-bottom: 4rem;">
     {% if reserva_reciente %}
-    <div class="ik-card" style="padding: 2rem 2.5rem; margin-bottom: 1.5rem; border-color: rgba(45, 106, 79, 0.5); background: linear-gradient(135deg, rgba(45, 106, 79, 0.16), rgba(16, 16, 22, 0.85));">
+    <div class="ik-card" style="padding: 2rem 2.25rem; margin-bottom: 1.5rem; border-color: rgba(45, 106, 79, 0.5); background: linear-gradient(135deg, rgba(45, 106, 79, 0.16), rgba(16, 16, 22, 0.9));">
       <div style="text-align: center;">
         <span class="ik-badge ik-badge--paid" style="margin-bottom: 0.75rem; display: inline-block;">✅ Cita Pre-Agendada</span>
         <h3 style="font-family: var(--font-heading); font-size: 1.5rem; color: var(--text-main); margin-bottom: 0.5rem;">
           ¡Listo, {{ reserva_reciente.nombre }}!
         </h3>
-        <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 1.5rem;">
+        <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 1.25rem;">
           Tu cita para el <strong>{{ reserva_reciente.fecha }}</strong> a las <strong>{{ reserva_reciente.hora }}</strong> está reservada.
-          {% if config[6] %}
-            Abona tu depósito de <strong>${{ "{:,.0f}".format(reserva_reciente.deposito) }}</strong> para confirmarla al 100%:
-          {% else %}
-            Escríbenos por WhatsApp para recibir los datos de pago del depósito de <strong>${{ "{:,.0f}".format(reserva_reciente.deposito) }}</strong>:
-          {% endif %}
+          Abona tu depósito de <strong>${{ "{:,.0f}".format(reserva_reciente.deposito) }} COP</strong> para confirmarla al 100%:
         </p>
-        <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
-          {% if config[6] %}
-          <a href="{{ config[6] }}" target="_blank" class="ik-btn ik-btn--primary">💳 Pagar Depósito Ahora</a>
+
+        {% if tiene_metodo_pago(config) %}
+        <div class="ik-pay-methods">
+          {% if config|length > 7 and config[7] %}
+          <div class="ik-pay-box ik-pay-box--nequi">
+            <div class="ik-pay-box__head">
+              <span class="ik-pay-box__badge">💜 Nequi</span>
+              {% if config|length > 9 and config[9] %}<span class="ik-pay-box__owner">{{ config[9] }}</span>{% endif %}
+            </div>
+            <div class="ik-pay-box__value">{{ config[7] }}</div>
+            <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--full ik-copy-msg" data-msg="{{ config[7] }}">📋 Copiar Número Nequi</button>
+          </div>
           {% endif %}
-          <a href="https://wa.me/{{ config[4] }}?text={{ ('Hola ' ~ config[1] ~ ', acabo de agendar mi cita para el ' ~ reserva_reciente.fecha ~ ' a las ' ~ reserva_reciente.hora ~ ' y quiero confirmar mi depósito.') | urlencode }}" target="_blank" class="ik-btn ik-btn--whatsapp">📲 Enviar Comprobante</a>
+
+          {% if config|length > 8 and config[8] %}
+          <div class="ik-pay-box ik-pay-box--daviplata">
+            <div class="ik-pay-box__head">
+              <span class="ik-pay-box__badge">❤️ Daviplata / Llave</span>
+              {% if config|length > 9 and config[9] %}<span class="ik-pay-box__owner">{{ config[9] }}</span>{% endif %}
+            </div>
+            <div class="ik-pay-box__value">{{ config[8] }}</div>
+            <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--full ik-copy-msg" data-msg="{{ config[8] }}">📋 Copiar Dato</button>
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-top: 1.25rem;">
+          {% if config[6] %}
+          <a href="{{ config[6] }}" target="_blank" class="ik-btn ik-btn--primary">💳 Pagar con Tarjeta / PSE</a>
+          {% endif %}
+          <a href="https://wa.me/{{ config[4] }}?text={{ ('Hola ' ~ config[1] ~ ', acabo de agendar mi cita para el ' ~ reserva_reciente.fecha ~ ' a las ' ~ reserva_reciente.hora ~ ' (Depósito: $' ~ "{:,.0f}".format(reserva_reciente.deposito) ~ ') y envío mi comprobante de pago.') | urlencode }}" target="_blank" class="ik-btn ik-btn--whatsapp">📲 Enviar Comprobante</a>
         </div>
       </div>
     </div>

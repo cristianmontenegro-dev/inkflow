@@ -887,6 +887,55 @@ ul, ol { list-style: none; }
 }
 .ik-stat--vip::after { background: var(--blue); }
 
+/* --- PAYMENT METHODS (NEQUI / DAVIPLATA) --- */
+.ik-pay-methods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.9rem;
+  margin-top: 0.5rem;
+  text-align: left;
+}
+.ik-pay-box {
+  background: rgba(10, 10, 14, 0.7);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.ik-pay-box--nequi {
+  border-color: rgba(218, 0, 129, 0.35);
+  background: linear-gradient(135deg, rgba(32, 0, 32, 0.55), rgba(14, 14, 20, 0.85));
+}
+.ik-pay-box--daviplata {
+  border-color: rgba(230, 57, 70, 0.35);
+  background: linear-gradient(135deg, rgba(48, 12, 16, 0.45), rgba(14, 14, 20, 0.85));
+}
+.ik-pay-box__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+.ik-pay-box__badge { font-weight: 700; color: #fff; }
+.ik-pay-box__owner { color: var(--text-muted); font-size: 0.76rem; }
+.ik-pay-box__value {
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #fff;
+}
+.ik-btn--nequi {
+  color: #f472b6;
+  border-color: rgba(218, 0, 129, 0.4);
+}
+.ik-btn--nequi:hover {
+  background: rgba(218, 0, 129, 0.14);
+}
+
 /* --- LIGHT MODE --- */
 [data-theme="light"] {
   --bg-deep: #f7f7f9;

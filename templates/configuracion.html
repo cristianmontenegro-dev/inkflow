@@ -38,9 +38,29 @@
         <label class="ik-label">WhatsApp (con código de país, sin el +)</label>
         <input type="text" name="whatsapp" class="ik-input" value="{{ config[4] }}" required>
       </div>
+      <hr style="border-color: var(--border-subtle); margin: 0.75rem 0;">
+      <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-main);">💳 Métodos de Pago (Nequi, Daviplata y Link)</h3>
+      <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: -0.75rem;">Los clientes verán los métodos que configures aquí al agendar su cita y al cobrarles por WhatsApp.</p>
+
+      <div class="ik-form-row">
+        <div>
+          <label class="ik-label">💜 Número Nequi</label>
+          <input type="tel" name="nequi" class="ik-input" value="{{ config[7] if config|length > 7 and config[7] else '' }}" placeholder="Ej: 3219341966">
+        </div>
+        <div>
+          <label class="ik-label">❤️ Daviplata / Llave Bre-B</label>
+          <input type="text" name="daviplata" class="ik-input" value="{{ config[8] if config|length > 8 and config[8] else '' }}" placeholder="Ej: 3219341966 o @llave">
+        </div>
+      </div>
+
       <div>
-        <label class="ik-label">Link de Pago (Wompi/MercadoPago)</label>
-        <input type="url" name="link_pago" class="ik-input" value="{{ config[6] }}" placeholder="https://checkout.wompi.co/l/...">
+        <label class="ik-label">Nombre del Titular de la Cuenta</label>
+        <input type="text" name="titular_pago" class="ik-input" value="{{ config[9] if config|length > 9 and config[9] else '' }}" placeholder="Ej: Cristian Rojas">
+      </div>
+
+      <div>
+        <label class="ik-label">Link de Pago Online (Wompi / Bold / MercadoPago)</label>
+        <input type="url" name="link_pago" class="ik-input" value="{{ config[6] or '' }}" placeholder="https://checkout.wompi.co/l/...">
       </div>
       <button type="submit" class="ik-btn ik-btn--primary ik-btn--full" style="margin-top: 1rem;">Guardar Cambios ✨</button>
     </form>

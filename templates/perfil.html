@@ -53,8 +53,13 @@
             <span class="ik-badge ik-badge--done">COMPLETADA</span>
           {% else %}
             <span class="ik-badge ik-badge--pending">PENDIENTE</span>
-            {% if reserva[8] != 1 and config and config[6] %}
-              <a href="{{ config[6] }}" target="_blank" class="ik-btn ik-btn--primary ik-btn--sm">💳 Pagar Depósito</a>
+            {% if reserva[8] != 1 and config %}
+              {% if config|length > 7 and config[7] %}
+                <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--nequi ik-copy-msg" data-msg="{{ config[7] }}" title="Copiar número Nequi">💜 Copiar Nequi: {{ config[7] }}</button>
+              {% endif %}
+              {% if config[6] %}
+                <a href="{{ config[6] }}" target="_blank" class="ik-btn ik-btn--primary ik-btn--sm">💳 Pagar Depósito</a>
+              {% endif %}
             {% endif %}
           {% endif %}
           {% if reserva[8] == 1 %}

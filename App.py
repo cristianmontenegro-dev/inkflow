@@ -80,13 +80,22 @@ def init_db():
             instagram TEXT DEFAULT 'cristian_rojas328',
             whatsapp TEXT DEFAULT '573219341966',
             titulo_principal TEXT DEFAULT 'Del primer trazo a tu primer cliente.',
-            link_pago TEXT DEFAULT ''
+            link_pago TEXT DEFAULT '',
+            nequi TEXT DEFAULT '',
+            daviplata TEXT DEFAULT '',
+            titular_pago TEXT DEFAULT ''
         )
     ''')
     cursor.execute("PRAGMA table_info(configuracion)")
     columnas = [col[1] for col in cursor.fetchall()]
     if 'link_pago' not in columnas:
         cursor.execute("ALTER TABLE configuracion ADD COLUMN link_pago TEXT DEFAULT ''")
+    if 'nequi' not in columnas:
+        cursor.execute("ALTER TABLE configuracion ADD COLUMN nequi TEXT DEFAULT ''")
+    if 'daviplata' not in columnas:
+        cursor.execute("ALTER TABLE configuracion ADD COLUMN daviplata TEXT DEFAULT ''")
+    if 'titular_pago' not in columnas:
+        cursor.execute("ALTER TABLE configuracion ADD COLUMN titular_pago TEXT DEFAULT ''")
         
     cursor.execute("SELECT COUNT(*) FROM configuracion")
     if cursor.fetchone()[0] == 0:
@@ -117,18 +126,38 @@ def limpiar_telefono_wa(telefono):
 
 @app.context_processor
 def utility_processor():
+    def tiene_metodo_pago(config):
+        if not config:
+            return False
+        link = (config[6] or '').strip() if len(config) > 6 else ''
+        nequi = (config[7] or '').strip() if len(config) > 7 else ''
+        daviplata = (config[8] or '').strip() if len(config) > 8 else ''
+        return bool(link or nequi or daviplata)
+
     def mensaje_cobro_wa(reserva, config):
         nombre = (reserva[1] or '').strip()
         artista = (config[1] or '').strip()
         fecha = reserva[4] or ''
         hora = reserva[5] or ''
         deposito = float(reserva[7] or 0)
-        link_pago = (config[6] or '').strip()
-        return (
-            f"Hola {nombre}, soy {artista}. "
-            f"Para confirmar tu cita del {fecha} a las {hora}, "
-            f"por favor abona el depósito de ${deposito:,.0f} en este link: {link_pago}"
-        )
+        link_pago = (config[6] or '').strip() if len(config) > 6 else ''
+        nequi = (config[7] or '').strip() if len(config) > 7 else ''
+        daviplata = (config[8] or '').strip() if len(config) > 8 else ''
+        titular = (config[9] or '').strip() if len(config) > 9 else ''
+
+        partes = [
+            f"Hola {nombre}, soy {artista}.",
+            f"Para confirmar tu cita del {fecha} a las {hora}, por favor abona el depósito de ${deposito:,.0f} COP:"
+        ]
+        if nequi:
+            titular_txt = f" (Titular: {titular})" if titular else ""
+            partes.append(f"• Nequi: {nequi}{titular_txt}")
+        if daviplata:
+            partes.append(f"• Daviplata / Llave: {daviplata}")
+        if link_pago:
+            partes.append(f"• Link de pago (Tarjeta/PSE): {link_pago}")
+        partes.append("Cuando realices el pago, envíame el comprobante por aquí para confirmar tu cupo. 🖤")
+        return "\n".join(partes)
 
     def link_whatsapp_pago(reserva, config):
         tel = limpiar_telefono_wa(reserva[10] if len(reserva) > 10 else '')
@@ -138,6 +167,7 @@ def utility_processor():
         return f"https://wa.me/?text={texto}"
 
     return dict(
+        tiene_metodo_pago=tiene_metodo_pago,
         mensaje_cobro_wa=mensaje_cobro_wa,
         link_whatsapp_pago=link_whatsapp_pago,
         limpiar_telefono_wa=limpiar_telefono_wa
@@ -527,7 +557,7 @@ def configuracion():
     if not session.get('logged_in'):
         return redirect(url_for('login'))
     
-    conn = sqlite3.connect('inkflow.db')
+    conn = get_db()
     cursor = conn.cursor()
     
     if request.method == 'POST':
@@ -537,14 +567,20 @@ def configuracion():
         wpp = (request.form.get('whatsapp') or '').strip()
         titulo = (request.form.get('titulo_principal') or '').strip()
         link_pago = (request.form.get('link_pago') or '').strip()
+        nequi = (request.form.get('nequi') or '').strip()
+        daviplata = (request.form.get('daviplata') or '').strip()
+        titular_pago = (request.form.get('titular_pago') or '').strip()
         if link_pago and not link_pago.startswith(('http://', 'https://')):
             link_pago = 'https://' + link_pago
         
         cursor.execute("""
-            UPDATE configuracion SET nombre_artista = ?, biografia = ?, instagram = ?, whatsapp = ?, titulo_principal = ?, link_pago = ? WHERE id = 1
-        """, (nombre, bio, insta, wpp, titulo, link_pago))
+            UPDATE configuracion
+            SET nombre_artista = ?, biografia = ?, instagram = ?, whatsapp = ?,
+                titulo_principal = ?, link_pago = ?, nequi = ?, daviplata = ?, titular_pago = ?
+            WHERE id = 1
+        """, (nombre, bio, insta, wpp, titulo, link_pago, nequi, daviplata, titular_pago))
         conn.commit()
-        flash('¡Configuración guardada! Tu página se ha actualizado. ✨', 'success')
+        flash('¡Configuración guardada! Tus métodos de pago y página están actualizados. ✨', 'success')
         return redirect(url_for('configuracion'))
         
     cursor.execute("SELECT * FROM configuracion WHERE id = 1")
@@ -557,15 +593,23 @@ def configuracion():
 def guardar_link_pago():
     if not session.get('logged_in'):
         return redirect(url_for('login'))
+    nequi = (request.form.get('nequi') or '').strip()
+    titular_pago = (request.form.get('titular_pago') or '').strip()
     link_pago = (request.form.get('link_pago') or '').strip()
     if link_pago and not link_pago.startswith(('http://', 'https://')):
         link_pago = 'https://' + link_pago
-    conn = sqlite3.connect('inkflow.db')
+    if not nequi and not link_pago:
+        flash('⚠️ Ingresa al menos tu número de Nequi o un Link de Pago.', 'error')
+        return redirect(url_for('admin'))
+    conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("UPDATE configuracion SET link_pago = ? WHERE id = 1", (link_pago,))
+    cursor.execute(
+        "UPDATE configuracion SET nequi = COALESCE(NULLIF(?, ''), nequi), titular_pago = COALESCE(NULLIF(?, ''), titular_pago), link_pago = COALESCE(NULLIF(?, ''), link_pago) WHERE id = 1",
+        (nequi, titular_pago, link_pago)
+    )
     conn.commit()
     conn.close()
-    flash('¡Link de pago guardado! Ya puedes enviarlo a tus clientes. 💳', 'success')
+    flash('¡Método de pago guardado! Ya puedes cobrar tus citas. 💳', 'success')
     return redirect(url_for('admin'))
 
 @app.route('/suscribirse', methods=['POST'])
