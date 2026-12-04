@@ -14,7 +14,7 @@
     <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">Por tu seguridad, verifica tu identidad ingresando el correo y el WhatsApp con los que agendaste.</p>
     <form method="POST" action="/mi-perfil" class="ik-filter">
       <input type="email" name="email" placeholder="Tu correo electrónico" required value="{{ email }}" class="ik-input" style="flex: 1; min-width: 210px;">
-      <input type="tel" name="telefono" placeholder="Tu WhatsApp (ej: 3001234567)" required value="{{ telefono or '' }}" class="ik-input" style="flex: 1; min-width: 190px;">
+      <input type="tel" name="telefono" placeholder="Tu WhatsApp (ej: 3001234567)" required class="ik-input" style="flex: 1; min-width: 190px;">
       <button type="submit" class="ik-btn ik-btn--primary ik-btn--sm">Consultar</button>
     </form>
   </div>
