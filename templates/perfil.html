@@ -10,14 +10,16 @@
 
   <!-- SEARCH -->
   <div class="ik-card ik-card--compact" style="margin-bottom: 2rem;">
-    <h3 style="color: var(--text-main); margin-bottom: 1rem; font-weight: 600;">Consulta tus citas y puntos</h3>
+    <h3 style="color: var(--text-main); margin-bottom: 0.4rem; font-weight: 600;">Consulta tus citas y puntos</h3>
+    <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">Por tu seguridad, verifica tu identidad ingresando el correo y el WhatsApp con los que agendaste.</p>
     <form method="POST" action="/mi-perfil" class="ik-filter">
-      <input type="email" name="email" placeholder="Ingresa tu correo electrónico" required value="{{ email }}" class="ik-input" style="flex: 1;">
-      <button type="submit" class="ik-btn ik-btn--primary ik-btn--sm">Buscar</button>
+      <input type="email" name="email" placeholder="Tu correo electrónico" required value="{{ email }}" class="ik-input" style="flex: 1; min-width: 210px;">
+      <input type="tel" name="telefono" placeholder="Tu WhatsApp (ej: 3001234567)" required value="{{ telefono or '' }}" class="ik-input" style="flex: 1; min-width: 190px;">
+      <button type="submit" class="ik-btn ik-btn--primary ik-btn--sm">Consultar</button>
     </form>
   </div>
 
-  {% if email %}
+  {% if consulta_exitosa %}
     <!-- LOYALTY -->
     {% set progreso = (total_completados % 5) if (total_completados > 0 and total_completados % 5 != 0) else (5 if total_completados >= 5 else 0) %}
     <div class="ik-loyalty ik-reveal">
@@ -42,7 +44,10 @@
       <li class="ik-item">
         <div class="ik-item__info">
           <span class="ik-item__name">{{ reserva[3] }}</span>
-          <span class="ik-item__detail">{{ reserva[1] }} · {{ reserva[2] }}</span>
+          <span class="ik-item__detail">
+            {{ reserva[1] }} · {{ reserva[2] }}
+            {% if reserva['telefono'] %} · 📱 •••• {{ reserva['telefono'][-4:] }}{% endif %}
+          </span>
           <span class="ik-item__meta">
             📅 {{ reserva[4] }} &nbsp;🕒 {{ reserva[5] }}
             {% if reserva[6] %}&nbsp;·&nbsp; <strong>${{ "{:,.0f}".format(reserva[6]) }}</strong>{% endif %}
