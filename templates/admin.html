@@ -113,13 +113,19 @@
           {% else %}
             <a href="#quick-link-pago" onclick="document.getElementById('quick-link-pago').focus();" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Primero configura Nequi o tu link de pago">⚠️ Falta Pago</a>
           {% endif %}
-          <a href="/pagar_deposito/{{ reserva[0] }}" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--gold" title="Marcar como pagado">💵 Manual</a>
+          <form method="POST" action="{{ url_for('pagar_deposito', id=reserva[0]) }}" class="form-inline">
+            <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--gold" title="Marcar como pagado">💵 Manual</button>
+          </form>
         {% endif %}
 
-        <div style="display: flex; gap: 4px; margin-left: auto;">
+        <div style="display: flex; gap: 4px; margin-left: auto; align-items: center;">
           <a href="/editar/{{ reserva[0] }}" class="ik-btn ik-btn--ghost ik-btn--sm" title="Editar">✏️</a>
-          <a href="/completar/{{ reserva[0] }}" class="ik-btn ik-btn--success ik-btn--sm" title="Completar">✅</a>
-          <a href="/borrar/{{ reserva[0] }}" onclick="return confirm('¿Borrar a {{ reserva[1] }}?');" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Borrar">🗑️</a>
+          <form method="POST" action="{{ url_for('completar', id=reserva[0]) }}" class="form-inline">
+            <button type="submit" class="ik-btn ik-btn--success ik-btn--sm" title="Completar">✅</button>
+          </form>
+          <form method="POST" action="{{ url_for('borrar', id=reserva[0]) }}" class="form-inline" onsubmit='return confirm({{ ("¿Borrar a " ~ reserva[1] ~ "?") | tojson }});'>
+            <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Borrar">🗑️</button>
+          </form>
         </div>
       </div>
     </li>
@@ -159,7 +165,9 @@
     <div class="ik-card" style="padding: 0.75rem; text-align: center;">
       <img src="{{ flash_item[2] }}" alt="{{ flash_item[1] }}" style="width: 100%; height: 110px; object-fit: cover; border-radius: 10px; margin-bottom: 0.5rem;">
       <p style="color: var(--text-main); font-size: 0.85rem; margin-bottom: 0.5rem; font-weight: 500;">{{ flash_item[1] }}</p>
-      <a href="/borrar_flash/{{ flash_item[0] }}" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" style="width: 100%; font-size: 0.8rem;">🗑️ Borrar</a>
+      <form method="POST" action="{{ url_for('borrar_flash', id=flash_item[0]) }}" class="form-inline" style="width: 100%;" onsubmit='return confirm({{ ("¿Eliminar el flash " ~ flash_item[1] ~ "?") | tojson }});'>
+        <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" style="width: 100%; font-size: 0.8rem;">🗑️ Borrar</button>
+      </form>
     </div>
     {% endfor %}
   </div>

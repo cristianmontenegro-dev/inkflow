@@ -311,6 +311,11 @@ ul, ol { list-style: none; }
 .ik-btn--danger { color: var(--accent); border-color: rgba(230, 57, 70, 0.3); }
 .ik-btn--danger:hover { background: rgba(230, 57, 70, 0.08); }
 
+.form-inline {
+  display: inline-flex;
+  margin: 0;
+}
+
 /* --- CARDS --- */
 .ik-card {
   background: var(--bg-card);
