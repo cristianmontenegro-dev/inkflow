@@ -4,6 +4,10 @@ import os
 import io
 import csv
 import re
+import time
+import logging
+import secrets
+import requests
 from urllib.parse import quote
 import cloudinary
 import cloudinary.uploader
@@ -12,20 +16,55 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("inkflow")
+
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', 'inkflow_super_secreto_2026')
+app.secret_key = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = os.environ.get('FLASK_ENV') == 'production'
+app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024  # 5 MB máx por subida
 DB_PATH = os.environ.get('DATABASE_PATH', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inkflow.db'))
 
+
+@app.after_request
+def agregar_headers_seguridad(response):
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    return response
+
 def get_db():
-    return sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 # --- CONFIGURACIÓN DE CLOUDINARY ---
-cloudinary.config( 
-  cloud_name = os.environ.get('CLOUDINARY_CLOUD_NAME', 'tgzwbtsk'), 
-  api_key = os.environ.get('CLOUDINARY_API_KEY', '126599169651419'), 
-  api_secret = os.environ.get('CLOUDINARY_API_SECRET', 'Yz9hq1hLx06WMgLYcgXI8HvNssY'), 
+cloudinary.config(
+  cloud_name = os.environ.get('CLOUDINARY_CLOUD_NAME'),
+  api_key = os.environ.get('CLOUDINARY_API_KEY'),
+  api_secret = os.environ.get('CLOUDINARY_API_SECRET'),
   secure = True
 )
+
+# --- ALERTAS POR TELEGRAM ---
+def enviar_alerta_telegram(mensaje):
+    token = (os.environ.get('TELEGRAM_TOKEN') or '').strip()
+    chat_id = (os.environ.get('TELEGRAM_CHAT_ID') or '').strip()
+    if not token or not chat_id:
+        return
+    try:
+        requests.post(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            json={"chat_id": chat_id, "text": mensaje},
+            timeout=5
+        )
+    except Exception:
+        pass
 
 # --- 1. INICIALIZACIÓN DE LA BASE DE DATOS ---
 def init_db():
@@ -257,6 +296,15 @@ def reservar():
         'hora': hora,
         'deposito': deposito
     }
+
+    enviar_alerta_telegram(
+        f"🖤 Nueva reserva en InkFlow\n"
+        f"Cliente: {nombre}\n"
+        f"WhatsApp: {telefono or 'No indicado'}\n"
+        f"Fecha: {fecha} a las {hora}\n"
+        f"Idea: {idea}\n"
+        f"Depósito: ${deposito:,.0f} COP"
+    )
     
     flash('¡Tu cita ha sido agendada! Completa el depósito para asegurar tu cupo. 🖤', 'success')
     return redirect(url_for('inicio') + '#reservar')
@@ -266,35 +314,80 @@ def mi_perfil():
     reservas_cliente = []
     total_completados = 0
     email_buscado = ""
+    telefono_buscado = ""
+    consulta_exitosa = False
 
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM configuracion WHERE id = 1")
     config = cursor.fetchone()
-    
+
     if request.method == 'POST':
+        ahora = time.time()
+        bloqueado_hasta = session.get('perfil_bloqueado_hasta', 0)
+        if bloqueado_hasta > ahora:
+            minutos = max(1, int((bloqueado_hasta - ahora + 59) // 60))
+            conn.close()
+            flash(f'🚫 Demasiados intentos fallidos. Espera {minutos} minuto(s) antes de volver a intentar.', 'error')
+            return render_template(
+                'perfil.html',
+                reservas=[],
+                total_completados=0,
+                email='',
+                telefono='',
+                consulta_exitosa=False,
+                config=config,
+            )
+
         email_buscado = (request.form.get('email') or '').strip().lower()
-        
-        cursor.execute("SELECT * FROM reservas WHERE LOWER(email) = ? ORDER BY fecha DESC", (email_buscado,))
-        reservas_cliente = cursor.fetchall()
-        
-        cursor.execute("SELECT COUNT(*) FROM reservas WHERE LOWER(email) = ? AND estado = 'completada'", (email_buscado,))
-        total_completados = cursor.fetchone()[0]
-        
-        if not reservas_cliente:
-            flash('No encontramos reservas con ese correo. ¡Anímate a agendar tu primera cita!', 'error')
+        telefono_buscado = (request.form.get('telefono') or '').strip()
+        digitos_input = re.sub(r'\D', '', telefono_buscado)[-10:]
+
+        if email_buscado and len(digitos_input) >= 7:
+            cursor.execute(
+                "SELECT * FROM reservas WHERE LOWER(email) = ? ORDER BY fecha DESC",
+                (email_buscado,),
+            )
+            candidatas = cursor.fetchall()
+            reservas_cliente = [
+                r for r in candidatas
+                if r['telefono'] and re.sub(r'\D', '', r['telefono'])[-10:] == digitos_input
+            ]
+
+        if reservas_cliente:
+            session.pop('perfil_intentos', None)
+            session.pop('perfil_bloqueado_hasta', None)
+            consulta_exitosa = True
+            total_completados = sum(1 for r in reservas_cliente if r['estado'] == 'completada')
+        else:
+            intentos = session.get('perfil_intentos', 0) + 1
+            if intentos >= 5:
+                session['perfil_bloqueado_hasta'] = ahora + 600  # 10 minutos
+                session['perfil_intentos'] = 0
+                flash('🚫 Superaste el límite de intentos. Tu consulta queda bloqueada por 10 minutos.', 'error')
+            else:
+                session['perfil_intentos'] = intentos
+                flash('No encontramos reservas con esos datos.', 'error')
 
     conn.close()
-    return render_template('perfil.html', reservas=reservas_cliente, total_completados=total_completados, email=email_buscado, config=config)
+    return render_template(
+        'perfil.html',
+        reservas=reservas_cliente,
+        total_completados=total_completados,
+        email=email_buscado,
+        telefono=telefono_buscado,
+        consulta_exitosa=consulta_exitosa,
+        config=config,
+    )
 
 @app.route('/dejar-resena', methods=['GET', 'POST'])
 def dejar_resena():
     if request.method == 'POST':
-        email = request.form.get('email')
-        comentario = request.form.get('comentario')
+        email = (request.form.get('email') or '').strip()
+        comentario = (request.form.get('comentario') or '').strip()
         estrellas = request.form.get('estrellas')
         
-        conn = sqlite3.connect('inkflow.db')
+        conn = get_db()
         cursor = conn.cursor()
         cursor.execute("INSERT INTO resenas (email, comentario, estrellas) VALUES (?, ?, ?)", (email, comentario, estrellas))
         conn.commit()
@@ -311,13 +404,19 @@ def dejar_resena():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    if session.get('logged_in'):
+        return redirect(url_for('admin'))
     if request.method == 'POST':
-        usuario = request.form.get('usuario')
-        contrasena = request.form.get('contrasena')
-        usuario_correcto = os.environ.get('ADMIN_USER', 'cristian')
-        contrasena_correcta = os.environ.get('ADMIN_PASS', 'tatuaje2026')
+        usuario = request.form.get('usuario') or ''
+        contrasena = request.form.get('contrasena') or ''
+        usuario_correcto = os.environ.get('ADMIN_USER')
+        contrasena_correcta = os.environ.get('ADMIN_PASS')
+
+        if not usuario_correcto or not contrasena_correcta:
+            flash('⚠️ Acceso deshabilitado: faltan credenciales de administrador en el servidor.', 'error')
+            return redirect(url_for('login'))
         
-        if usuario == usuario_correcto and contrasena == contrasena_correcta:
+        if secrets.compare_digest(usuario, usuario_correcto) and secrets.compare_digest(contrasena, contrasena_correcta):
             session['logged_in'] = True
             flash('¡Bienvenido al panel de administración! 👋', 'success')
             return redirect(url_for('admin'))
@@ -387,11 +486,11 @@ def admin():
                            ingresos_totales=ingresos_totales, total_vip=total_vip,
                            fechas_grafico=fechas_grafico, precios_grafico=precios_grafico, config=config)
 
-@app.route('/completar/<int:id>')
+@app.route('/completar/<int:id>', methods=['POST'])
 def completar(id):
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    conn = sqlite3.connect('inkflow.db')
+    conn = get_db()
     cursor = conn.cursor()
     cursor.execute("UPDATE reservas SET estado = 'completada' WHERE id = ?", (id,))
     conn.commit()
@@ -399,11 +498,11 @@ def completar(id):
     flash('¡Tatuaje marcado como completado! ✅', 'success')
     return redirect(url_for('admin'))
 
-@app.route('/pagar_deposito/<int:id>')
+@app.route('/pagar_deposito/<int:id>', methods=['POST'])
 def pagar_deposito(id):
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    conn = sqlite3.connect('inkflow.db')
+    conn = get_db()
     cursor = conn.cursor()
     cursor.execute("UPDATE reservas SET pagado = 1 WHERE id = ?", (id,))
     conn.commit()
@@ -415,18 +514,18 @@ def pagar_deposito(id):
 def historial():
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    conn = sqlite3.connect('inkflow.db')
+    conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM reservas WHERE estado = 'completada'")
+    cursor.execute("SELECT * FROM reservas WHERE estado = 'completada' ORDER BY fecha DESC")
     completadas = cursor.fetchall()
     conn.close()
     return render_template('historial.html', lista_completadas=completadas)
 
-@app.route('/borrar/<int:id>')
+@app.route('/borrar/<int:id>', methods=['POST'])
 def borrar(id):
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    conn = sqlite3.connect('inkflow.db')
+    conn = get_db()
     cursor = conn.cursor()
     cursor.execute("DELETE FROM reservas WHERE id = ?", (id,))
     conn.commit()
@@ -438,7 +537,7 @@ def borrar(id):
 def editar(id):
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    conn = sqlite3.connect('inkflow.db')
+    conn = get_db()
     cursor = conn.cursor()
 
     if request.method == 'POST':
@@ -492,7 +591,7 @@ def subir_flash():
         flash('❌ Debes incluir un título y una imagen válida.', 'error')
     return redirect(url_for('admin'))
 
-@app.route('/borrar_flash/<int:id>')
+@app.route('/borrar_flash/<int:id>', methods=['POST'])
 def borrar_flash(id):
     if not session.get('logged_in'):
         return redirect(url_for('login'))
@@ -614,8 +713,8 @@ def guardar_link_pago():
 
 @app.route('/suscribirse', methods=['POST'])
 def suscribirse():
-    email = request.form.get('email_suscriptor')
-    conn = sqlite3.connect('inkflow.db')
+    email = (request.form.get('email_suscriptor') or '').strip().lower()
+    conn = get_db()
     cursor = conn.cursor()
     try:
         cursor.execute("INSERT INTO suscriptores (email) VALUES (?)", (email,))
@@ -629,6 +728,13 @@ def suscribirse():
 @app.errorhandler(404)
 def pagina_no_encontrada(error):
     return render_template('404.html'), 404
+
+@app.errorhandler(405)
+def metodo_no_permitido(error):
+    flash('⚠️ Acción no permitida por enlace directo.', 'error')
+    if session.get('logged_in'):
+        return redirect(url_for('admin'))
+    return redirect(url_for('inicio'))
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))

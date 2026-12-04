@@ -40,14 +40,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }, { passive: true });
   }
 
-  // — Auto-dismiss toasts after 4.5s —
+  // — Auto-dismiss toasts after 6s —
   document.querySelectorAll('.ik-toast').forEach(toast => {
     setTimeout(() => {
       toast.style.transition = 'opacity 0.5s, transform 0.5s';
       toast.style.opacity = '0';
       toast.style.transform = 'translateX(100%)';
       setTimeout(() => toast.remove(), 500);
-    }, 4500);
+    }, 6000);
   });
 
   // — Scroll Reveal Animations —
