@@ -2,10 +2,6 @@
 {% block title %}Panel de Admin — InkFlow{% endblock %}
 {% block body_class %}ik-admin{% endblock %}
 
-{% block head_extra %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-{% endblock %}
-
 {% block nav_links %}
 <li><a href="/">Inicio</a></li>
 <li><a href="/historial">Historial</a></li>
@@ -46,12 +42,16 @@
   </div>
 
   <!-- CHART -->
-  {% if fechas_grafico %}
   <div class="ik-card ik-card--compact" style="margin-bottom: 2rem;">
-    <h3 style="color: var(--text-main); margin-bottom: 1.5rem; font-size: 1.1rem; font-weight: 600;">📈 Historial de Ingresos</h3>
-    <canvas id="graficoIngresos" data-fechas='{{ fechas_grafico | tojson }}' data-precios='{{ precios_grafico | tojson }}' style="max-height: 280px;"></canvas>
+    <h3 style="color: var(--text-main); margin-bottom: 1.25rem; font-size: 1.1rem; font-weight: 600;">📈 Historial de Ingresos</h3>
+    {% if fechas_grafico %}
+    <div style="position: relative; height: 260px; width: 100%;">
+      <canvas id="graficoIngresos" data-fechas='{{ fechas_grafico | tojson }}' data-precios='{{ precios_grafico | tojson }}'></canvas>
+    </div>
+    {% else %}
+    <p style="color: var(--text-muted); text-align: center; padding: 1.5rem 0;">Aún no hay citas completadas para graficar.</p>
+    {% endif %}
   </div>
-  {% endif %}
 
   <!-- FILTER -->
   <div class="ik-card ik-card--compact" style="margin-bottom: 2rem;">
@@ -177,11 +177,13 @@
 
 {% block scripts %}
 {% if fechas_grafico %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
   const canvas = document.getElementById('graficoIngresos');
   if (canvas) {
     const fechas = JSON.parse(canvas.dataset.fechas);
     const precios = JSON.parse(canvas.dataset.precios);
+    const formatoCOP = (valor) => '$' + Number(valor || 0).toLocaleString('es-CO');
     new Chart(canvas.getContext('2d'), {
       type: 'bar',
       data: {
@@ -189,7 +191,8 @@
         datasets: [{
           label: 'Ingresos',
           data: precios,
-          backgroundColor: 'rgba(230, 57, 70, 0.5)',
+          backgroundColor: 'rgba(230, 57, 70, 0.72)',
+          hoverBackgroundColor: '#ff4d5e',
           borderColor: '#e63946',
           borderWidth: 2,
           borderRadius: 8,
@@ -198,10 +201,34 @@
       },
       options: {
         responsive: true,
-        plugins: { legend: { display: false } },
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#101016',
+            titleColor: '#f0f0f4',
+            bodyColor: '#f0f0f4',
+            borderColor: 'rgba(255,255,255,0.15)',
+            borderWidth: 1,
+            padding: 10,
+            callbacks: {
+              label: (ctx) => ' Ingresos: ' + formatoCOP(ctx.parsed.y)
+            }
+          }
+        },
         scales: {
-          y: { beginAtZero: true, ticks: { color: '#7c7c8a' }, grid: { color: 'rgba(255,255,255,0.03)' } },
-          x: { ticks: { color: '#7c7c8a' }, grid: { display: false } }
+          y: {
+            beginAtZero: true,
+            ticks: {
+              color: '#9494a0',
+              callback: (value) => formatoCOP(value)
+            },
+            grid: { color: 'rgba(255,255,255,0.05)' }
+          },
+          x: {
+            ticks: { color: '#9494a0', maxRotation: 45, minRotation: 0 },
+            grid: { display: false }
+          }
         }
       }
     });
