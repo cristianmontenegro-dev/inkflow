@@ -1,3 +1,7 @@
+# Ignorar variables de entorno y secretos
+.env
+*.env
+
 # Ignorar base de datos local
 inkflow.db
 *.db
@@ -10,6 +14,7 @@ ENV/
 
 # Ignorar archivos de Python
 __pycache__/
+.pytest_cache/
 *.pyc
 
 # Ignorar archivos del sistema
