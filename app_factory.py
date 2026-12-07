@@ -3,10 +3,9 @@ import logging
 import os
 from dotenv import load_dotenv
 from flask import Flask, flash, redirect, render_template, session, url_for
-from sqlalchemy import inspect
 
 from blueprints import registrar_blueprints
-from config import CONFIG_BY_ENV
+from config import CONFIG_BY_ENV, _sqlite_uri_desde_ruta, normalizar_database_url
 from extensions import db, migrate
 import models  # noqa: F401 - asegura registro de modelos para Flask-Migrate
 from services import (
@@ -33,11 +32,26 @@ def create_app(config_name: str | None = None) -> Flask:
     app = Flask(__name__)
     app.config.from_object(config_class)
 
-    if env == "production":
+    # Resolver variables de entorno en tiempo de ejecución (clave para tests y load_dotenv)
+    if env == "testing":
+        test_db = normalizar_database_url(os.environ.get("TEST_DATABASE_URL"))
+        if test_db:
+            app.config["SQLALCHEMY_DATABASE_URI"] = test_db
+    elif env == "production":
+        app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY")
+        app.config["SQLALCHEMY_DATABASE_URI"] = normalizar_database_url(os.environ.get("DATABASE_URL"))
         if not app.config.get("SECRET_KEY"):
             raise RuntimeError("Falta SECRET_KEY en variables de entorno para producción.")
         if not app.config.get("SQLALCHEMY_DATABASE_URI"):
             raise RuntimeError("Falta DATABASE_URL en variables de entorno para producción.")
+    else:
+        dev_url = normalizar_database_url(os.environ.get("DATABASE_URL"))
+        if dev_url:
+            app.config["SQLALCHEMY_DATABASE_URI"] = dev_url
+        elif os.environ.get("DATABASE_PATH"):
+            app.config["SQLALCHEMY_DATABASE_URI"] = _sqlite_uri_desde_ruta(os.environ["DATABASE_PATH"])
+        if os.environ.get("SECRET_KEY"):
+            app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
 
     db.init_app(app)
     migrate.init_app(app, db)
@@ -80,11 +94,5 @@ def create_app(config_name: str | None = None) -> Flask:
         logger.exception("Error interno 500: %s", error)
         db.session.rollback()
         return render_template("500.html"), 500
-
-    with app.app_context():
-        if not app.config.get("TESTING"):
-            inspector = inspect(db.engine)
-            if not inspector.has_table("reservas") and app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite:///"):
-                db.create_all()
 
     return app

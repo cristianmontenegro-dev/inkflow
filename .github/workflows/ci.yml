@@ -24,13 +24,12 @@ jobs:
           pip install pytest ruff
 
       - name: Verificar sintaxis y lint (Ruff)
-        run: ruff check App.py tests/ --select E9,F63,F7,F82
+        run: ruff check App.py app_factory.py config.py extensions.py models/ blueprints/ services/ scripts/ tests/ --select E9,F63,F7,F82
 
       - name: Ejecutar pruebas automatizadas (Pytest)
         env:
           SECRET_KEY: "ci-test-secret-key"
           ADMIN_USER: "admin_test"
           ADMIN_PASS: "clave_segura_test"
-          DATABASE_PATH: "/tmp/inkflow_ci.db"
-          FLASK_DEBUG: "false"
+          FLASK_ENV: "testing"
         run: pytest -v
