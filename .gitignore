@@ -2,9 +2,10 @@
 .env
 *.env
 
-# Ignorar base de datos local
+# Ignorar base de datos local y backups con datos
 inkflow.db
 *.db
+backups/
 
 # Ignorar entorno virtual (si lo tienes)
 venv/
