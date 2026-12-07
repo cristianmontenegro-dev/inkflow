@@ -31,7 +31,7 @@
       </div>
       <div class="ik-item__actions">
         <span class="ik-badge ik-badge--id">ID: {{ reserva[0] }}</span>
-        <form method="POST" action="{{ url_for('borrar', id=reserva[0]) }}" class="form-inline" onsubmit='return confirm("¿Borrar del historial permanentemente?");'>
+        <form method="POST" action="{{ url_for('panel.borrar', id=reserva[0]) }}" class="form-inline" onsubmit='return confirm("¿Borrar del historial permanentemente?");'>
           <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger">🗑️ Borrar</button>
         </form>
       </div>
