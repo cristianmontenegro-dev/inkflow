@@ -48,17 +48,15 @@ class DevelopmentConfig(BaseConfig):
             )
         )
     )
-
-
 class TestingConfig(BaseConfig):
     TESTING = True
     DEBUG = False
     SECRET_KEY = os.environ.get("SECRET_KEY") or "inkflow-testing-secret-key"
+    WTF_CSRF_ENABLED = False  
     SQLALCHEMY_DATABASE_URI = (
         normalizar_database_url(os.environ.get("TEST_DATABASE_URL"))
         or "sqlite:///:memory:"
     )
-
 
 class ProductionConfig(BaseConfig):
     DEBUG = False
