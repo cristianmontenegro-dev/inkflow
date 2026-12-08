@@ -72,6 +72,7 @@ def create_app(config_name: str | None = None) -> Flask:
             mensaje_cobro_wa=mensaje_cobro_wa,
             link_whatsapp_pago=link_whatsapp_pago,
             limpiar_telefono_wa=limpiar_telefono_wa,
+            wompi_public_key=os.environ.get('pub_test_HDHSXu3HAsZ8pNV7NQjlmL3BH4QMeP8R', '') 
         )
 
     @app.errorhandler(403)

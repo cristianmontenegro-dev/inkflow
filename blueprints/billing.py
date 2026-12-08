@@ -7,3 +7,4 @@ billing_bp = Blueprint("billing", __name__, url_prefix="/billing")
 @billing_bp.route("/estado")
 def estado():
     return jsonify({"modulo": "billing", "estado": "disponible_en_fase_5"}), 200
+

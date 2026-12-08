@@ -103,20 +103,29 @@
       <div class="ik-item__actions">
         <span class="ik-badge ik-badge--id">ID: {{ reserva[0] }}</span>
 
-        {% if reserva[8] == 1 %}
-          <span class="ik-badge ik-badge--paid">💸 Pagado</span>
-        {% else %}
-          {% if tiene_metodo_pago(config) %}
-            <a href="{{ link_whatsapp_pago(reserva, config) }}"
-               target="_blank" class="ik-btn ik-btn--whatsapp ik-btn--sm">💳 Enviar Cobro</a>
-            <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-copy-msg" data-msg="{{ mensaje_cobro_wa(reserva, config) }}" title="Copiar mensaje de cobro">📋 Copiar</button>
-          {% else %}
-            <a href="#quick-link-pago" onclick="document.getElementById('quick-link-pago').focus();" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Primero configura Nequi o tu link de pago">⚠️ Falta Pago</a>
-          {% endif %}
-          <form method="POST" action="{{ url_for('panel.pagar_deposito', id=reserva[0]) }}" class="form-inline">
-            <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--gold" title="Marcar como pagado">💵 Manual</button>
-          </form>
-        {% endif %}
+              {% if reserva[8] == 1 %}
+                <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">💸 Pagado</span>
+              {% else %}
+              
+                <!-- GENERAMOS EL LINK DE WOMPI DINÁMICAMENTE -->
+                {% set monto_centavos = ((reserva[7] or 0) * 100) | int %}
+                {% set referencia = "reserva_" ~ reserva[0] %}
+                {% set url_wompi = "https://checkout.wompi.co/p/?public-key=" ~ wompi_public_key ~ "&currency=COP&amount-in-cents=" ~ monto_centavos ~ "&reference=" ~ referencia %}
+                
+                {% set deposito = "{:,.0f}".format(reserva[7] or 0) %}
+                
+                <!-- Mensaje con el link automático y tu Nequi -->
+                {% set mensaje = "Hola " ~ reserva[1] ~ ", soy " ~ config[1] ~ ". Para confirmar tu cita del " ~ reserva[4] ~ " a las " ~ reserva[5] ~ ", por favor abona $" ~ deposito ~ " aquí: " ~ url_wompi ~ " o a mi Nequi: " ~ config[7] ~ ". ¡Gracias!" %}
+
+                <a href="https://api.whatsapp.com/send?text={{ mensaje | urlencode }}" 
+                   target="_blank" 
+                   class="btn btn--primary" 
+                   style="background: #25D366; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none;">
+                   💳 Enviar Link Pago
+                </a>
+                
+                <a href="/pagar_deposito/{{ reserva[0] }}" class="btn btn--ghost" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-color: #ffd700; color: #ffd700;" title="Marcar como pagado manualmente">💵 Manual</a>
+              {% endif %}
 
         <div style="display: flex; gap: 4px; margin-left: auto; align-items: center;">
           <a href="/editar/{{ reserva[0] }}" class="ik-btn ik-btn--ghost ik-btn--sm" title="Editar">✏️</a>

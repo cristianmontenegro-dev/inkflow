@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}InkFlow — Reservas y drops para tatuadores{% endblock %}
+{% block meta_description %}{{ config[2] }} — {{ config[1] }}{% endblock %}
+
+{% block content %}
+  <!-- HERO -->
+  <header class="ik-hero">
+    <div class="ik-hero__badge">
+      <span class="ik-pulse"></span> Agenda abierta para nuevos proyectos
+    </div>
+    <h1 class="ik-hero__title">{{ config[5] }}</h1>
+    <p class="ik-hero__sub">
+      {{ config[2] }}<br>
+      <strong>{{ config[1] }}</strong>
+    </p>
+    <div class="ik-hero__cta">
+      <a href="#reservar" class="ik-btn ik-btn--primary ik-btn--lg">Reservar mi Cita 🖤</a>
+      <a href="#galeria" class="ik-btn ik-btn--ghost ik-btn--lg">Ver Galería</a>
+    </div>
+  </header>
+
+  <!-- FEATURES -->
+  <section class="ik-section" id="features">
+    <h2 class="ik-title ik-reveal">¿Por qué tatuarte conmigo?</h2>
+    <p class="ik-subtitle ik-reveal">Compromiso, arte y seguridad en cada trazo</p>
+    <div class="ik-features">
+      <article class="ik-card ik-feature ik-reveal">
+        <span class="ik-feature__icon">🎨</span>
+        <h3>Diseños Personalizados</h3>
+        <p>Cada trazo es único. Trabajamos tu idea hasta que quede perfecta para ti.</p>
+      </article>
+      <article class="ik-card ik-feature ik-reveal">
+        <span class="ik-feature__icon">🛡️</span>
+        <h3>Bioseguridad Garantizada</h3>
+        <p>Material desechable, esterilización y las mejores prácticas.</p>
+      </article>
+      <article class="ik-card ik-feature ik-reveal">
+        <span class="ik-feature__icon">💎</span>
+        <h3>Cupos Limitados</h3>
+        <p>Para garantizar la calidad, abro pocos cupos al mes. Asegura el tuyo.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- GALLERY -->
+  <section class="ik-section" id="galeria" style="padding-top: 0;">
+    <h2 class="ik-title ik-reveal">Galería de Flash</h2>
+    <p class="ik-subtitle ik-reveal">Diseños exclusivos listos para tatuar · Toca uno para verlo y reservarlo</p>
+    {% if lista_flashes %}
+    <div class="ik-gallery">
+      {% for flash_item in lista_flashes %}
+      <div class="ik-card ik-gallery__item ik-reveal ik-flash-trigger"
+           data-title="{{ flash_item[1] }}"
+           data-img="{{ flash_item[2] }}"
+           style="padding: 0; cursor: pointer;"
+           role="button" tabindex="0">
+        <div class="ik-gallery__media">
+          <img src="{{ flash_item[2] }}" alt="{{ flash_item[1] }}" class="ik-gallery__img" loading="lazy">
+          <div class="ik-gallery__overlay">
+            <span>🔍 Ver &amp; Reservar</span>
+          </div>
+        </div>
+        <div class="ik-gallery__label">{{ flash_item[1] }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p style="text-align: center; color: var(--text-muted);">Pronto subiré nuevos diseños.</p>
+    {% endif %}
+  </section>
+
+  <!-- FLASH LIGHTBOX MODAL -->
+  <div id="flash-modal" class="ik-modal" aria-hidden="true">
+    <div class="ik-modal__backdrop"></div>
+    <div class="ik-modal__content ik-card">
+      <button type="button" id="flash-modal-close" class="ik-modal__close" aria-label="Cerrar">×</button>
+      <img id="flash-modal-img" src="" alt="" class="ik-modal__img">
+      <h3 id="flash-modal-title" class="ik-modal__title"></h3>
+      <button type="button" id="flash-modal-book" class="ik-btn ik-btn--primary ik-btn--full">Reservar este Diseño 🖤</button>
+    </div>
+  </div>
+
+  <!-- REVIEWS -->
+  <section class="ik-section" id="resenas" style="padding-top: 0;">
+    <h2 class="ik-title ik-reveal">Lo que dicen mis clientes</h2>
+    <p class="ik-subtitle ik-reveal">Experiencias reales de personas que confiaron en mi arte</p>
+    {% if lista_resenas %}
+    <div class="ik-reviews">
+      {% for resena in lista_resenas %}
+      <div class="ik-card ik-reveal" style="text-align: left;">
+        <div class="ik-review__stars">{% for i in range(resena[3]) %}⭐{% endfor %}</div>
+        <p class="ik-review__text">"{{ resena[2] }}"</p>
+        <p class="ik-review__author">— Cliente verificado</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p style="text-align: center; color: var(--text-muted);">Pronto aparecerán las primeras reseñas.</p>
+    {% endif %}
+    <div style="text-align: center; margin-top: 2.5rem;">
+      <a href="/dejar-resena" class="ik-btn ik-btn--ghost">Deja tu reseña aquí</a>
+    </div>
+  </section>
+
+  <!-- BOOKING FORM -->
+  <section class="ik-narrow ik-reveal" id="reservar" style="padding-bottom: 4rem;">
+    {% if reserva_reciente %}
+    <div class="ik-card" style="padding: 2rem 2.25rem; margin-bottom: 1.5rem; border-color: rgba(45, 106, 79, 0.5); background: linear-gradient(135deg, rgba(45, 106, 79, 0.16), rgba(16, 16, 22, 0.9));">
+      <div style="text-align: center;">
+        <span class="ik-badge ik-badge--paid" style="margin-bottom: 0.75rem; display: inline-block;">✅ Cita Pre-Agendada</span>
+        <h3 style="font-family: var(--font-heading); font-size: 1.5rem; color: var(--text-main); margin-bottom: 0.5rem;">
+          ¡Listo, {{ reserva_reciente.nombre }}!
+        </h3>
+        <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 1.25rem;">
+          Tu cita para el <strong>{{ reserva_reciente.fecha }}</strong> a las <strong>{{ reserva_reciente.hora }}</strong> está reservada.
+          Abona tu depósito de <strong>${{ "{:,.0f}".format(reserva_reciente.deposito) }} COP</strong> para confirmarla al 100%:
+        </p>
+
+        {% if tiene_metodo_pago(config) %}
+        <div class="ik-pay-methods">
+          {% if config|length > 7 and config[7] %}
+          <div class="ik-pay-box ik-pay-box--nequi">
+            <div class="ik-pay-box__head">
+              <span class="ik-pay-box__badge">💜 Nequi</span>
+              {% if config|length > 9 and config[9] %}<span class="ik-pay-box__owner">{{ config[9] }}</span>{% endif %}
+            </div>
+            <div class="ik-pay-box__value">{{ config[7] }}</div>
+            <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--full ik-copy-msg" data-msg="{{ config[7] }}">📋 Copiar Número Nequi</button>
+          </div>
+          {% endif %}
+
+          {% if config|length > 8 and config[8] %}
+          <div class="ik-pay-box ik-pay-box--daviplata">
+            <div class="ik-pay-box__head">
+              <span class="ik-pay-box__badge">❤️ Daviplata / Llave</span>
+              {% if config|length > 9 and config[9] %}<span class="ik-pay-box__owner">{{ config[9] }}</span>{% endif %}
+            </div>
+            <div class="ik-pay-box__value">{{ config[8] }}</div>
+            <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--full ik-copy-msg" data-msg="{{ config[8] }}">📋 Copiar Dato</button>
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-top: 1.25rem;">
+          {% if config[6] %}
+          <a href="{{ config[6] }}" target="_blank" class="ik-btn ik-btn--primary">💳 Pagar con Tarjeta / PSE</a>
+          {% endif %}
+          <a href="https://wa.me/{{ config[4] }}?text={{ ('Hola ' ~ config[1] ~ ', acabo de agendar mi cita para el ' ~ reserva_reciente.fecha ~ ' a las ' ~ reserva_reciente.hora ~ ' (Depósito: $' ~ "{:,.0f}".format(reserva_reciente.deposito) ~ ') y envío mi comprobante de pago.') | urlencode }}" target="_blank" class="ik-btn ik-btn--whatsapp">📲 Enviar Comprobante</a>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="ik-card" style="padding: 3rem 2.5rem;">
+      <h2 class="ik-title ik-title--sm" style="margin-bottom: 0.5rem;">Asegura tu Cita</h2>
+      <p class="ik-subtitle" style="margin-bottom: 2rem;">Los cupos se confirman con el depósito.</p>
+
+      <form action="/reservar" method="POST" class="ik-form">
+        <input type="text" name="nombre" class="ik-input" placeholder="Tu nombre completo" required>
+        <div class="ik-form-row">
+          <input type="email" name="email" class="ik-input" placeholder="Tu correo electrónico" required>
+          <input type="tel" name="telefono" class="ik-input" placeholder="Tu WhatsApp (ej: 3001234567)" required>
+        </div>
+        <input type="text" name="idea" id="idea-input" class="ik-input" placeholder="Idea del tatuaje o Flash elegido" required>
+
+        <div class="ik-form-row">
+          <input type="number" name="precio" id="precio-input" class="ik-input" placeholder="Presupuesto total (COP)" required min="0" step="1000">
+          <input type="number" name="deposito" id="deposito-input" class="ik-input" placeholder="Depósito (COP)" required min="0" step="1000">
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+          <p class="ik-hint" style="margin-top: 0;">* El depósito se abona al total y garantiza tu cupo.</p>
+          <button type="button" id="suggest-deposit-btn" class="ik-chip" style="display: none;"></button>
+        </div>
+
+        <div class="ik-form-row">
+          <input type="date" name="fecha" id="fecha-input" class="ik-input" required>
+          <input type="time" name="hora" class="ik-input" required>
+        </div>
+
+        <button type="submit" class="ik-btn ik-btn--primary ik-btn--full ik-btn--lg" style="margin-top: 0.5rem;">Asegurar mi Cita 🖤</button>
+      </form>
+
+      <div style="text-align: center; margin-top: 1.5rem;">
+        <a href="/mi-perfil" style="color: var(--text-muted); font-size: 0.9rem;">¿Ya eres cliente? Consulta tus puntos →</a>
+      </div>
+    </div>
+  </section>
+{% endblock %}
+
+{% block footer %}
+  <!-- VIP -->
+  <section class="ik-vip ik-reveal">
+    <h2 class="ik-title ik-title--sm">Únete a la Lista VIP 💎</h2>
+    <p class="ik-subtitle" style="margin-bottom: 2rem;">Recibe mis nuevos diseños (drops) y promociones exclusivas antes que nadie.</p>
+    <form action="/suscribirse" method="POST" class="ik-vip__form">
+      <input type="email" name="email_suscriptor" class="ik-input" placeholder="Tu mejor correo electrónico" required>
+      <button type="submit" class="ik-btn ik-btn--primary">Unirme</button>
+    </form>
+  </section>
+
+  <footer class="ik-footer">
+    <p>Construido con disciplina, café y tinta 🖋️</p>
+    <p class="ik-footer__brand">{{ config[1] }} — Tatuador &amp; Developer</p>
+    <a href="https://instagram.com/{{ config[3] }}" target="_blank" class="ik-footer__link">📸 Sígueme en Instagram</a>
+  </footer>
+{% endblock %}
+
+{% block whatsapp %}
+  <a href="https://wa.me/{{ config[4] }}?text=Hola%20{{ config[1] }},%20vengo%20de%20InkFlow" target="_blank" class="ik-whatsapp" title="¡Escríbeme!">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+    </svg>
+  </a>
+{% endblock %}
