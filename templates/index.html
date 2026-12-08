@@ -157,6 +157,9 @@
       <p class="ik-subtitle" style="margin-bottom: 2rem;">Los cupos se confirman con el depósito.</p>
 
       <form action="/reservar" method="POST" class="ik-form">
+        <!-- TOKEN DE SEGURIDAD CSRF -->
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
         <input type="text" name="nombre" class="ik-input" placeholder="Tu nombre completo" required>
         <div class="ik-form-row">
           <input type="email" name="email" class="ik-input" placeholder="Tu correo electrónico" required>
@@ -194,6 +197,9 @@
     <h2 class="ik-title ik-title--sm">Únete a la Lista VIP 💎</h2>
     <p class="ik-subtitle" style="margin-bottom: 2rem;">Recibe mis nuevos diseños (drops) y promociones exclusivas antes que nadie.</p>
     <form action="/suscribirse" method="POST" class="ik-vip__form">
+      <!-- TOKEN DE SEGURIDAD CSRF -->
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      
       <input type="email" name="email_suscriptor" class="ik-input" placeholder="Tu mejor correo electrónico" required>
       <button type="submit" class="ik-btn ik-btn--primary">Unirme</button>
     </form>

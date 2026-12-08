@@ -76,6 +76,9 @@
       </div>
     </div>
     <form action="/guardar-link-pago" method="POST" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <!-- TOKEN DE SEGURIDAD CSRF -->
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      
       <input type="tel" name="nequi" id="quick-link-pago" class="ik-input" placeholder="💜 Número Nequi (ej: 3219341966)" style="flex: 1; min-width: 190px;">
       <input type="text" name="titular_pago" class="ik-input" placeholder="Titular (ej: Cristian Rojas)" style="flex: 1; min-width: 180px;">
       <input type="url" name="link_pago" class="ik-input" placeholder="Link de Pago opcional (Wompi/Bold...)" style="flex: 1; min-width: 220px;">
@@ -130,9 +133,11 @@
         <div style="display: flex; gap: 4px; margin-left: auto; align-items: center;">
           <a href="/editar/{{ reserva[0] }}" class="ik-btn ik-btn--ghost ik-btn--sm" title="Editar">✏️</a>
           <form method="POST" action="{{ url_for('panel.completar', id=reserva[0]) }}" class="form-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="ik-btn ik-btn--success ik-btn--sm" title="Completar">✅</button>
           </form>
           <form method="POST" action="{{ url_for('panel.borrar', id=reserva[0]) }}" class="form-inline" onsubmit='return confirm({{ ("¿Borrar a " ~ reserva[1] ~ "?") | tojson }});'>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Borrar">🗑️</button>
           </form>
         </div>
@@ -160,6 +165,9 @@
   <div class="ik-card ik-card--compact" style="margin-bottom: 2.5rem;">
     <h3 style="color: var(--text-main); margin-bottom: 1.25rem; font-size: 1.1rem; font-weight: 600;">🎨 Subir nuevo Flash</h3>
     <form action="/subir_flash" method="POST" enctype="multipart/form-data" style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
+      <!-- TOKEN DE SEGURIDAD CSRF -->
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      
       <input type="text" name="titulo" class="ik-input" placeholder="Título del diseño" required style="flex: 1; min-width: 200px;">
       <input type="file" name="imagen" accept="image/*" required class="ik-input" style="flex: 1; min-width: 200px; padding: 0.7rem;">
       <button type="submit" class="ik-btn ik-btn--primary">Subir a la Galería</button>
@@ -175,6 +183,9 @@
       <img src="{{ flash_item[2] }}" alt="{{ flash_item[1] }}" style="width: 100%; height: 110px; object-fit: cover; border-radius: 10px; margin-bottom: 0.5rem;">
       <p style="color: var(--text-main); font-size: 0.85rem; margin-bottom: 0.5rem; font-weight: 500;">{{ flash_item[1] }}</p>
       <form method="POST" action="{{ url_for('panel.borrar_flash', id=flash_item[0]) }}" class="form-inline" style="width: 100%;" onsubmit='return confirm({{ ("¿Eliminar el flash " ~ flash_item[1] ~ "?") | tojson }});'>
+        <!-- TOKEN DE SEGURIDAD CSRF -->
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        
         <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" style="width: 100%; font-size: 0.8rem;">🗑️ Borrar</button>
       </form>
     </div>
