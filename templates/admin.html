@@ -76,10 +76,8 @@
       </div>
     </div>
     <form action="/guardar-link-pago" method="POST" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-      <!-- TOKEN DE SEGURIDAD CSRF -->
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      
-      <input type="tel" name="nequi" id="quick-link-pago" class="ik-input" placeholder="💜 Número Nequi (ej: 3219341966)" style="flex: 1; min-width: 190px;">
+      <input type="tel" name="nequi" id="quick-link-pago" class="ik-input" placeholder="Número Nequi (ej: 3219341966)" style="flex: 1; min-width: 190px;">
       <input type="text" name="titular_pago" class="ik-input" placeholder="Titular (ej: Cristian Rojas)" style="flex: 1; min-width: 180px;">
       <input type="url" name="link_pago" class="ik-input" placeholder="Link de Pago opcional (Wompi/Bold...)" style="flex: 1; min-width: 220px;">
       <button type="submit" class="ik-btn ik-btn--primary ik-btn--sm">Guardar Métodos 💳</button>
@@ -105,28 +103,19 @@
       </div>
       <div class="ik-item__actions">
         <span class="ik-badge ik-badge--id">ID: {{ reserva[0] }}</span>
-
               {% if reserva[8] == 1 %}
                 <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">💸 Pagado</span>
               {% else %}
               
-                <!-- GENERAMOS EL LINK DE WOMPI DINÁMICAMENTE -->
                 {% set monto_centavos = ((reserva[7] or 0) * 100) | int %}
                 {% set referencia = "reserva_" ~ reserva[0] %}
                 {% set url_wompi = "https://checkout.wompi.co/p/?public-key=" ~ wompi_public_key ~ "&currency=COP&amount-in-cents=" ~ monto_centavos ~ "&reference=" ~ referencia %}
-                
                 {% set deposito = "{:,.0f}".format(reserva[7] or 0) %}
-                
-                <!-- Mensaje con el link automático y tu Nequi -->
                 {% set mensaje = "Hola " ~ reserva[1] ~ ", soy " ~ config[1] ~ ". Para confirmar tu cita del " ~ reserva[4] ~ " a las " ~ reserva[5] ~ ", por favor abona $" ~ deposito ~ " aquí: " ~ url_wompi ~ " o a mi Nequi: " ~ config[7] ~ ". ¡Gracias!" %}
 
-                <a href="https://api.whatsapp.com/send?text={{ mensaje | urlencode }}" 
-                   target="_blank" 
-                   class="btn btn--primary" 
-                   style="background: #25D366; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none;">
+                <a href="https://api.whatsapp.com/send?text={{ mensaje | urlencode }}" target="_blank" class="btn btn--primary" style="background: #25D366; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none;">
                    💳 Enviar Link Pago
                 </a>
-                
                 <a href="/pagar_deposito/{{ reserva[0] }}" class="btn btn--ghost" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-color: #ffd700; color: #ffd700;" title="Marcar como pagado manualmente">💵 Manual</a>
               {% endif %}
 
@@ -165,9 +154,7 @@
   <div class="ik-card ik-card--compact" style="margin-bottom: 2.5rem;">
     <h3 style="color: var(--text-main); margin-bottom: 1.25rem; font-size: 1.1rem; font-weight: 600;">🎨 Subir nuevo Flash</h3>
     <form action="/subir_flash" method="POST" enctype="multipart/form-data" style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
-      <!-- TOKEN DE SEGURIDAD CSRF -->
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      
       <input type="text" name="titulo" class="ik-input" placeholder="Título del diseño" required style="flex: 1; min-width: 200px;">
       <input type="file" name="imagen" accept="image/*" required class="ik-input" style="flex: 1; min-width: 200px; padding: 0.7rem;">
       <button type="submit" class="ik-btn ik-btn--primary">Subir a la Galería</button>
@@ -183,9 +170,7 @@
       <img src="{{ flash_item[2] }}" alt="{{ flash_item[1] }}" style="width: 100%; height: 110px; object-fit: cover; border-radius: 10px; margin-bottom: 0.5rem;">
       <p style="color: var(--text-main); font-size: 0.85rem; margin-bottom: 0.5rem; font-weight: 500;">{{ flash_item[1] }}</p>
       <form method="POST" action="{{ url_for('panel.borrar_flash', id=flash_item[0]) }}" class="form-inline" style="width: 100%;" onsubmit='return confirm({{ ("¿Eliminar el flash " ~ flash_item[1] ~ "?") | tojson }});'>
-        <!-- TOKEN DE SEGURIDAD CSRF -->
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        
         <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" style="width: 100%; font-size: 0.8rem;">🗑️ Borrar</button>
       </form>
     </div>
@@ -204,6 +189,7 @@
     const fechas = JSON.parse(canvas.dataset.fechas);
     const precios = JSON.parse(canvas.dataset.precios);
     const formatoCOP = (valor) => '$' + Number(valor || 0).toLocaleString('es-CO');
+    
     new Chart(canvas.getContext('2d'), {
       type: 'bar',
       data: {
