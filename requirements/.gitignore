@@ -1,0 +1,23 @@
+# Ignorar variables de entorno y secretos
+.env
+*.env
+
+# Ignorar base de datos local y backups con datos
+inkflow.db
+*.db
+backups/
+
+# Ignorar entorno virtual (si lo tienes)
+venv/
+.venv/
+env/
+ENV/
+
+# Ignorar archivos de Python
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# Ignorar archivos del sistema
+.DS_Store
+Thumbs.db

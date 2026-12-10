@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}Panel de Admin — InkFlow{% endblock %}
+{% block body_class %}ik-admin{% endblock %}
+
+{% block nav_links %}
+<li><a href="/">Inicio</a></li>
+<li><a href="/historial">Historial</a></li>
+<li><a href="/configuracion">Configuración</a></li>
+<li><a href="/logout" class="ik-nav__accent">Salir</a></li>
+{% endblock %}
+
+{% block content %}
+<div class="ik-wide">
+
+  <!-- PAGE HEADER -->
+  <div class="ik-page-header">
+    <h1 class="ik-title ik-title--left" style="margin-bottom: 0;">🔒 Panel de Administrador</h1>
+    <div class="ik-page-header__actions">
+      <a href="/configuracion" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--blue">⚙️ Configuración</a>
+      <a href="/logout" class="ik-btn ik-btn--ghost ik-btn--sm">Salir 🚪</a>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="ik-dash">
+    <div class="ik-stat ik-stat--pending">
+      <h4 class="ik-stat__label">Citas Pendientes</h4>
+      <p class="ik-stat__value">{{ total_pendientes }}</p>
+    </div>
+    <div class="ik-stat ik-stat--done">
+      <h4 class="ik-stat__label">Tatuajes Completados</h4>
+      <p class="ik-stat__value">{{ total_completadas }}</p>
+    </div>
+    <div class="ik-stat ik-stat--revenue">
+      <h4 class="ik-stat__label">Ingresos Totales</h4>
+      <p class="ik-stat__value ik-stat__value--gold">${{ "{:,.0f}".format(ingresos_totales) }}</p>
+    </div>
+    <div class="ik-stat ik-stat--vip">
+      <h4 class="ik-stat__label">Lista VIP</h4>
+      <p class="ik-stat__value">{{ total_vip }}</p>
+    </div>
+  </div>
+
+  <!-- CHART -->
+  <div class="ik-card ik-card--compact" style="margin-bottom: 2rem;">
+    <h3 style="color: var(--text-main); margin-bottom: 1.25rem; font-size: 1.1rem; font-weight: 600;">📈 Historial de Ingresos</h3>
+    {% if fechas_grafico %}
+    <div style="position: relative; height: 260px; width: 100%;">
+      <canvas id="graficoIngresos" data-fechas='{{ fechas_grafico | tojson }}' data-precios='{{ precios_grafico | tojson }}'></canvas>
+    </div>
+    {% else %}
+    <p style="color: var(--text-muted); text-align: center; padding: 1.5rem 0;">Aún no hay citas completadas para graficar.</p>
+    {% endif %}
+  </div>
+
+  <!-- FILTER -->
+  <div class="ik-card ik-card--compact" style="margin-bottom: 2rem;">
+    <div class="ik-filter">
+      <span class="ik-filter__label">🔍 Buscar o filtrar citas</span>
+      <form method="GET" action="/admin" class="ik-filter" style="flex: 2; justify-content: flex-end;">
+        <input type="text" name="q" value="{{ busqueda or '' }}" placeholder="Nombre, idea, email o WhatsApp..." class="ik-input" style="max-width: 260px; flex: 1;">
+        <input type="date" name="fecha" value="{{ fecha_filtro or '' }}" class="ik-input">
+        <button type="submit" class="ik-btn ik-btn--primary ik-btn--sm">Filtrar</button>
+        {% if fecha_filtro or busqueda %}<a href="/admin" style="color: var(--text-muted); font-size: 0.85rem; white-space: nowrap;">Limpiar ❌</a>{% endif %}
+      </form>
+    </div>
+  </div>
+
+  <!-- ALERTA SI FALTA MÉTODO DE PAGO -->
+  {% if not tiene_metodo_pago(config) %}
+  <div class="ik-card ik-card--compact" style="margin-bottom: 2rem; border-color: rgba(230, 57, 70, 0.45); background: rgba(230, 57, 70, 0.08);">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.9rem;">
+      <div>
+        <h3 style="color: var(--text-main); font-size: 1.05rem; font-weight: 700;">⚠️ Configura tu Nequi o Link de Pago para empezar a cobrar</h3>
+        <p style="color: var(--text-muted); font-size: 0.88rem; margin-top: 0.25rem;">Guarda tu número Nequi, titular y/o link de pago (Wompi, Bold, MercadoPago) para enviarlo automáticamente por WhatsApp.</p>
+      </div>
+    </div>
+    <form action="/guardar-link-pago" method="POST" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <input type="tel" name="nequi" id="quick-link-pago" class="ik-input" placeholder="💜 Número Nequi (ej: 3219341966)" style="flex: 1; min-width: 190px;">
+      <input type="text" name="titular_pago" class="ik-input" placeholder="Titular (ej: Cristian Rojas)" style="flex: 1; min-width: 180px;">
+      <input type="url" name="link_pago" class="ik-input" placeholder="Link de Pago opcional (Wompi/Bold...)" style="flex: 1; min-width: 220px;">
+      <button type="submit" class="ik-btn ik-btn--primary ik-btn--sm">Guardar Métodos 💳</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- BOOKING LIST -->
+  {% if lista_reservas %}
+  <ul class="ik-list">
+    {% for reserva in lista_reservas %}
+    <li class="ik-item">
+      <div class="ik-item__info">
+        <span class="ik-item__name">{{ reserva[1] }}</span>
+        <span class="ik-item__detail">{{ reserva[3] }}</span>
+        <span class="ik-item__meta">
+          📅 {{ reserva[4] }} &nbsp;🕒 {{ reserva[5] }}
+          {% if reserva|length > 10 and reserva[10] %}&nbsp;·&nbsp; 📱 {{ reserva[10] }}{% endif %}
+          <br>
+          <strong>💰 Total: ${{ "{:,.0f}".format(reserva[6] or 0) }}</strong> &nbsp;·&nbsp;
+          <span style="color: var(--gold);">💵 Depósito: ${{ "{:,.0f}".format(reserva[7] or 0) }}</span>
+        </span>
+      </div>
+      <div class="ik-item__actions">
+        <span class="ik-badge ik-badge--id">ID: {{ reserva[0] }}</span>
+
+        {% if reserva[8] == 1 %}
+          <span class="ik-badge ik-badge--paid">💸 Pagado</span>
+        {% else %}
+          {% if tiene_metodo_pago(config) %}
+            <a href="{{ link_whatsapp_pago(reserva, config) }}"
+               target="_blank" class="ik-btn ik-btn--whatsapp ik-btn--sm">💳 Enviar Cobro</a>
+            <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-copy-msg" data-msg="{{ mensaje_cobro_wa(reserva, config) }}" title="Copiar mensaje de cobro">📋 Copiar</button>
+          {% else %}
+            <a href="#quick-link-pago" onclick="document.getElementById('quick-link-pago').focus();" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Primero configura Nequi o tu link de pago">⚠️ Falta Pago</a>
+          {% endif %}
+          <form method="POST" action="{{ url_for('panel.pagar_deposito', id=reserva[0]) }}" class="form-inline">
+            <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--gold" title="Marcar como pagado">💵 Manual</button>
+          </form>
+        {% endif %}
+
+        <div style="display: flex; gap: 4px; margin-left: auto; align-items: center;">
+          <a href="/editar/{{ reserva[0] }}" class="ik-btn ik-btn--ghost ik-btn--sm" title="Editar">✏️</a>
+          <form method="POST" action="{{ url_for('panel.completar', id=reserva[0]) }}" class="form-inline">
+            <button type="submit" class="ik-btn ik-btn--success ik-btn--sm" title="Completar">✅</button>
+          </form>
+          <form method="POST" action="{{ url_for('panel.borrar', id=reserva[0]) }}" class="form-inline" onsubmit='return confirm({{ ("¿Borrar a " ~ reserva[1] ~ "?") | tojson }});'>
+            <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Borrar">🗑️</button>
+          </form>
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="ik-card" style="text-align: center; padding: 3rem;">
+    <p style="color: var(--text-muted);">No hay reservas pendientes en este momento.</p>
+  </div>
+  {% endif %}
+
+  <!-- BOTTOM NAV -->
+  <div style="margin-top: 2.5rem; margin-bottom: 3rem; display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;">
+    <a href="/" class="ik-btn ik-btn--ghost">← Volver al inicio</a>
+    <a href="/historial" class="ik-btn ik-btn--ghost ik-btn--green-text">📜 Ver historial</a>
+    <a href="/exportar-csv" class="ik-btn ik-btn--ghost ik-btn--blue">📊 Exportar Excel (.csv)</a>
+    <a href="/exportar" class="ik-btn ik-btn--ghost ik-btn--gold">📥 Exportar (.txt)</a>
+  </div>
+
+  <hr style="border-color: var(--border-subtle); margin: 2.5rem 0;">
+
+  <!-- UPLOAD FLASH -->
+  <div class="ik-card ik-card--compact" style="margin-bottom: 2.5rem;">
+    <h3 style="color: var(--text-main); margin-bottom: 1.25rem; font-size: 1.1rem; font-weight: 600;">🎨 Subir nuevo Flash</h3>
+    <form action="/subir_flash" method="POST" enctype="multipart/form-data" style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
+      <input type="text" name="titulo" class="ik-input" placeholder="Título del diseño" required style="flex: 1; min-width: 200px;">
+      <input type="file" name="imagen" accept="image/*" required class="ik-input" style="flex: 1; min-width: 200px; padding: 0.7rem;">
+      <button type="submit" class="ik-btn ik-btn--primary">Subir a la Galería</button>
+    </form>
+  </div>
+
+  <!-- FLASH LIST -->
+  {% if lista_flashes %}
+  <h3 style="color: var(--text-main); margin-bottom: 1rem; font-weight: 600;">Tus flashes:</h3>
+  <div class="ik-gallery" style="grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin-bottom: 3rem;">
+    {% for flash_item in lista_flashes %}
+    <div class="ik-card" style="padding: 0.75rem; text-align: center;">
+      <img src="{{ flash_item[2] }}" alt="{{ flash_item[1] }}" style="width: 100%; height: 110px; object-fit: cover; border-radius: 10px; margin-bottom: 0.5rem;">
+      <p style="color: var(--text-main); font-size: 0.85rem; margin-bottom: 0.5rem; font-weight: 500;">{{ flash_item[1] }}</p>
+      <form method="POST" action="{{ url_for('panel.borrar_flash', id=flash_item[0]) }}" class="form-inline" style="width: 100%;" onsubmit='return confirm({{ ("¿Eliminar el flash " ~ flash_item[1] ~ "?") | tojson }});'>
+        <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" style="width: 100%; font-size: 0.8rem;">🗑️ Borrar</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if fechas_grafico %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const canvas = document.getElementById('graficoIngresos');
+  if (canvas) {
+    const fechas = JSON.parse(canvas.dataset.fechas);
+    const precios = JSON.parse(canvas.dataset.precios);
+    const formatoCOP = (valor) => '$' + Number(valor || 0).toLocaleString('es-CO');
+    new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: fechas,
+        datasets: [{
+          label: 'Ingresos',
+          data: precios,
+          backgroundColor: 'rgba(230, 57, 70, 0.72)',
+          hoverBackgroundColor: '#ff4d5e',
+          borderColor: '#e63946',
+          borderWidth: 2,
+          borderRadius: 8,
+          borderSkipped: false
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#101016',
+            titleColor: '#f0f0f4',
+            bodyColor: '#f0f0f4',
+            borderColor: 'rgba(255,255,255,0.15)',
+            borderWidth: 1,
+            padding: 10,
+            callbacks: {
+              label: (ctx) => ' Ingresos: ' + formatoCOP(ctx.parsed.y)
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: {
+              color: '#9494a0',
+              callback: (value) => formatoCOP(value)
+            },
+            grid: { color: 'rgba(255,255,255,0.05)' }
+          },
+          x: {
+            ticks: { color: '#9494a0', maxRotation: 45, minRotation: 0 },
+            grid: { display: false }
+          }
+        }
+      }
+    });
+  }
+</script>
+{% endif %}
+{% endblock %}

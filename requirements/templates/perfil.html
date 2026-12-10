@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Mi Perfil — InkFlow{% endblock %}
+
+{% block content %}
+<div class="ik-wide">
+  <div class="ik-page-header">
+    <h1 class="ik-title ik-title--left" style="margin-bottom: 0;">👤 Mi Perfil</h1>
+    <a href="/" class="ik-btn ik-btn--ghost ik-btn--sm">← Volver al Inicio</a>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="ik-card ik-card--compact" style="margin-bottom: 2rem;">
+    <h3 style="color: var(--text-main); margin-bottom: 0.4rem; font-weight: 600;">Consulta tus citas y puntos</h3>
+    <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">Por tu seguridad, verifica tu identidad ingresando el correo y el WhatsApp con los que agendaste.</p>
+    <form method="POST" action="/mi-perfil" class="ik-filter">
+      <input type="email" name="email" placeholder="Tu correo electrónico" required value="{{ email }}" class="ik-input" style="flex: 1; min-width: 210px;">
+      <input type="tel" name="telefono" placeholder="Tu WhatsApp (ej: 3001234567)" required class="ik-input" style="flex: 1; min-width: 190px;">
+      <button type="submit" class="ik-btn ik-btn--primary ik-btn--sm">Consultar</button>
+    </form>
+  </div>
+
+  {% if consulta_exitosa %}
+    <!-- LOYALTY -->
+    {% set progreso = (total_completados % 5) if (total_completados > 0 and total_completados % 5 != 0) else (5 if total_completados >= 5 else 0) %}
+    <div class="ik-loyalty ik-reveal">
+      <h2 class="ik-loyalty__title">⭐ Programa de Lealtad ⭐</h2>
+      <p class="ik-loyalty__count">Llevas <strong>{{ total_completados }}</strong> tatuajes con nosotros.</p>
+      <div class="ik-progress">
+        <div class="ik-progress__bar" style="width: {{ (progreso / 5 * 100) | int }}%;"></div>
+      </div>
+      <p class="ik-loyalty__hint">
+        {% if total_completados >= 5 and total_completados % 5 == 0 %}
+          🎉 ¡Felicidades! Ya desbloqueaste tu flash exclusivo gratis. Escríbenos para reclamarlo.
+        {% else %}
+          Te faltan <strong>{{ 5 - (total_completados % 5) }}</strong> tatuajes para ganar un flash exclusivo gratis ({{ total_completados % 5 }}/5).
+        {% endif %}
+      </p>
+    </div>
+
+    {% if reservas %}
+    <h2 class="ik-title ik-title--left ik-title--sm" style="margin-bottom: 1rem;">Tus Citas</h2>
+    <ul class="ik-list">
+      {% for reserva in reservas %}
+      <li class="ik-item">
+        <div class="ik-item__info">
+          <span class="ik-item__name">{{ reserva[3] }}</span>
+          <span class="ik-item__detail">
+            {{ reserva[1] }} · {{ reserva[2] }}
+            {% if reserva['telefono'] %} · 📱 •••• {{ reserva['telefono'][-4:] }}{% endif %}
+          </span>
+          <span class="ik-item__meta">
+            📅 {{ reserva[4] }} &nbsp;🕒 {{ reserva[5] }}
+            {% if reserva[6] %}&nbsp;·&nbsp; <strong>${{ "{:,.0f}".format(reserva[6]) }}</strong>{% endif %}
+          </span>
+        </div>
+        <div class="ik-item__actions">
+          {% if reserva[9] == 'completada' %}
+            <span class="ik-badge ik-badge--done">COMPLETADA</span>
+          {% else %}
+            <span class="ik-badge ik-badge--pending">PENDIENTE</span>
+            {% if reserva[8] != 1 and config %}
+              {% if config|length > 7 and config[7] %}
+                <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--nequi ik-copy-msg" data-msg="{{ config[7] }}" title="Copiar número Nequi">💜 Copiar Nequi: {{ config[7] }}</button>
+              {% endif %}
+              {% if config[6] %}
+                <a href="{{ config[6] }}" target="_blank" class="ik-btn ik-btn--primary ik-btn--sm">💳 Pagar Depósito</a>
+              {% endif %}
+            {% endif %}
+          {% endif %}
+          {% if reserva[8] == 1 %}
+            <span class="ik-badge ik-badge--paid">ABONO OK</span>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="ik-card" style="text-align: center; padding: 3rem;">
+      <p style="color: var(--text-muted);">No tienes citas registradas aún. ¡Agenda tu primera cita en el inicio!</p>
+    </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

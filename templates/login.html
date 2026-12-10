@@ -12,6 +12,9 @@
     </div>
 
     <form method="POST" class="ik-form">
+      <!-- TOKEN DE SEGURIDAD CSRF -->
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      
       <div>
         <label class="ik-label">Usuario</label>
         <input type="text" name="usuario" class="ik-input" placeholder="Tu usuario" required>

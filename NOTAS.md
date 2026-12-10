@@ -341,3 +341,18 @@ Logros
 - La importancia de la "higiene del código" (mantener el repositorio limpio).
 - Cómo usar Git y GitHub para recuperar archivos borrados accidentalmente.
 - La importancia de documentar el proyecto para que otros (o yo en el futuro) entiendan cómo funciona.
+
+## 2026-12-03 — Día 30 (Seguridad Web, Telegram, Chart.js y Testing)
+
+ Logros
+- Eliminé secretos hardcodeados de `App.py` y los moví a variables de entorno con `.env.example` y `.gitignore` protegiendo `.env`.
+- Convertí las rutas que modifican datos (`/completar`, `/pagar_deposito`, `/borrar`, `/borrar_flash`) a `POST` únicamente con formularios en los templates y manejador `405`.
+- Conecté `sqlite3.Row` en `get_db()`, agregué alertas automáticas a Telegram al crear reservas y mejoré el gráfico de ingresos con `Chart.js 4.4.1` en formato COP.
+- Unifiqué los mensajes flash en `_flash.html` con auto-cierre y protegí `/mi-perfil` con doble validación (correo + teléfono) y límite de intentos.
+- Configuré pruebas con `pytest` y CI en GitHub Actions, además de completar `README.md`, `CONTRIBUTING.md` y `CHANGELOG.md`.
+
+ Aprendí
+- Qué es CSRF a nivel básico y por qué un enlace `GET` nunca debe borrar ni modificar registros en la base de datos.
+- Cómo funciona `sqlite3.Row` para acceder a columnas por nombre sin romper índices existentes.
+- Cómo pasar datos de Python/Jinja2 a JavaScript de forma segura usando el filtro `| tojson`.
+- Por qué nunca se deben subir secretos al repositorio y cómo rotar llaves si estuvieron en commits anteriores.

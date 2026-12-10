@@ -1,0 +1,14 @@
+<!-- Toast Notifications -->
+<div id="flash-container" class="ik-toasts" aria-live="polite">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="ik-toast ik-toast--{{ 'success' if category == 'success' else 'error' }}" role="alert">
+          <span class="ik-toast__icon">{% if category == 'success' %}✓{% else %}✕{% endif %}</span>
+          <span class="ik-toast__text">{{ message }}</span>
+          <button type="button" class="ik-toast__close" onclick="this.parentElement.remove()" aria-label="Cerrar">×</button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+</div>
