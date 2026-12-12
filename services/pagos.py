@@ -1,5 +1,6 @@
 """Servicios relacionados con métodos de pago y cobros por WhatsApp."""
 import os
+import hashlib  # <-- IMPORTANTE: Para generar la firma SHA-256
 from urllib.parse import quote
 from models import Reserva
 
@@ -9,10 +10,23 @@ def limpiar_telefono_wa(telefono: str | None) -> str:
         return ""
     return "".join(c for c in str(telefono) if c.isdigit())
 
+def generar_firma_integridad(referencia: str, monto_centavos: int, moneda: str = "COP") -> str:
+    """
+    Genera la firma SHA-256 requerida por Wompi para el Checkout Web.
+    Wompi pide concatenar: referencia + monto_centavos + moneda + secreto_integridad
+    """
+    integrity_secret = os.environ.get('WOMPI_INTEGRITY_SECRET', '')
+    if not integrity_secret:
+        return ""
+    
+    cadena_a_firmar = f"{referencia}{monto_centavos}{moneda}{integrity_secret}"
+    firma = hashlib.sha256(cadena_a_firmar.encode('utf-8')).hexdigest()
+    return firma
+
 def generar_url_wompi(reserva) -> str:
     """
     Genera el link de pago dinámico de Wompi para una reserva específica.
-    Este link incluye la referencia 'reserva_ID' para el Webhook.
+    Este link incluye la referencia 'reserva_ID' y la firma de seguridad.
     """
     public_key = os.environ.get('WOMPI_PUBLIC_KEY', '')
     if not public_key:
@@ -21,7 +35,16 @@ def generar_url_wompi(reserva) -> str:
     monto_centavos = int((reserva.deposito or 0) * 100)
     referencia = f"reserva_{reserva.id}"
     
-    return f"https://checkout.wompi.co/p/?public-key={public_key}&currency=COP&amount-in-cents={monto_centavos}&reference={referencia}"
+    # Generamos la firma de integridad
+    firma = generar_firma_integridad(referencia, monto_centavos)
+    
+    url = f"https://checkout.wompi.co/p/?public-key={public_key}&currency=COP&amount-in-cents={monto_centavos}&reference={referencia}"
+    
+    # Si tenemos la firma, la agregamos a la URL (Ojo: el nombre del parámetro es signature:integrity)
+    if firma:
+        url += f"&signature:integrity={firma}"
+        
+    return url
 
 def tiene_metodo_pago(config) -> bool:
     """Verifica si el tatuador configuró al menos un método de pago."""
