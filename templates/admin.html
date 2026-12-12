@@ -91,41 +91,36 @@
     {% for reserva in lista_reservas %}
     <li class="ik-item">
       <div class="ik-item__info">
-        <span class="ik-item__name">{{ reserva[1] }}</span>
-        <span class="ik-item__detail">{{ reserva[3] }}</span>
+        <span class="ik-item__name">{{ reserva.nombre }}</span>
+        <span class="ik-item__detail">{{ reserva.idea }}</span>
         <span class="ik-item__meta">
-          📅 {{ reserva[4] }} &nbsp;🕒 {{ reserva[5] }}
-          {% if reserva|length > 10 and reserva[10] %}&nbsp;·&nbsp; 📱 {{ reserva[10] }}{% endif %}
+          📅 {{ reserva.fecha }} &nbsp;🕒 {{ reserva.hora }}
+          {% if reserva.telefono %}&nbsp;·&nbsp; 📱 {{ reserva.telefono }}{% endif %}
           <br>
-          <strong>💰 Total: ${{ "{:,.0f}".format(reserva[6] or 0) }}</strong> &nbsp;·&nbsp;
-          <span style="color: var(--gold);">💵 Depósito: ${{ "{:,.0f}".format(reserva[7] or 0) }}</span>
+          <strong>💰 Total: ${{ "{:,.0f}".format(reserva.precio or 0) }}</strong> &nbsp;·&nbsp;
+          <span style="color: var(--gold);">💵 Depósito: ${{ "{:,.0f}".format(reserva.deposito or 0) }}</span>
         </span>
       </div>
       <div class="ik-item__actions">
-        <span class="ik-badge ik-badge--id">ID: {{ reserva[0] }}</span>
-              {% if reserva[8] == 1 %}
-                <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">💸 Pagado</span>
-              {% else %}
-              
-                {% set monto_centavos = ((reserva[7] or 0) * 100) | int %}
-                {% set referencia = "reserva_" ~ reserva[0] %}
-                {% set url_wompi = "https://checkout.wompi.co/p/?public-key=" ~ wompi_public_key ~ "&currency=COP&amount-in-cents=" ~ monto_centavos ~ "&reference=" ~ referencia %}
-                {% set deposito = "{:,.0f}".format(reserva[7] or 0) %}
-                {% set mensaje = "Hola " ~ reserva[1] ~ ", soy " ~ config[1] ~ ". Para confirmar tu cita del " ~ reserva[4] ~ " a las " ~ reserva[5] ~ ", por favor abona $" ~ deposito ~ " aquí: " ~ url_wompi ~ " o a mi Nequi: " ~ config[7] ~ ". ¡Gracias!" %}
-
-                <a href="https://api.whatsapp.com/send?text={{ mensaje | urlencode }}" target="_blank" class="btn btn--primary" style="background: #25D366; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none;">
-                   💳 Enviar Link Pago
-                </a>
-                <a href="/pagar_deposito/{{ reserva[0] }}" class="btn btn--ghost" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-color: #ffd700; color: #ffd700;" title="Marcar como pagado manualmente">💵 Manual</a>
-              {% endif %}
+        <span class="ik-badge ik-badge--id">ID: {{ reserva.id }}</span>
+        
+        {% if reserva.pagado %}
+          <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">💸 Pagado</span>
+        {% else %}
+          <!-- EL LINK MÁGICO GENERADO EN PYTHON CON LA FIRMA -->
+          <a href="{{ reserva.link_whatsapp }}" target="_blank" class="btn btn--primary" style="background: #25D366; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none;">
+             💳 Enviar Link Pago
+          </a>
+          <a href="/pagar_deposito/{{ reserva.id }}" class="btn btn--ghost" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-color: #ffd700; color: #ffd700;" title="Marcar como pagado manualmente">💵 Manual</a>
+        {% endif %}
 
         <div style="display: flex; gap: 4px; margin-left: auto; align-items: center;">
-          <a href="/editar/{{ reserva[0] }}" class="ik-btn ik-btn--ghost ik-btn--sm" title="Editar">✏️</a>
-          <form method="POST" action="{{ url_for('panel.completar', id=reserva[0]) }}" class="form-inline">
+          <a href="/editar/{{ reserva.id }}" class="ik-btn ik-btn--ghost ik-btn--sm" title="Editar">✏️</a>
+          <form method="POST" action="{{ url_for('panel.completar', id=reserva.id) }}" class="form-inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="ik-btn ik-btn--success ik-btn--sm" title="Completar">✅</button>
           </form>
-          <form method="POST" action="{{ url_for('panel.borrar', id=reserva[0]) }}" class="form-inline" onsubmit='return confirm({{ ("¿Borrar a " ~ reserva[1] ~ "?") | tojson }});'>
+          <form method="POST" action="{{ url_for('panel.borrar', id=reserva.id) }}" class="form-inline" onsubmit='return confirm({{ ("¿Borrar a " ~ reserva.nombre ~ "?") | tojson }});'>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Borrar">🗑️</button>
           </form>
@@ -167,9 +162,9 @@
   <div class="ik-gallery" style="grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin-bottom: 3rem;">
     {% for flash_item in lista_flashes %}
     <div class="ik-card" style="padding: 0.75rem; text-align: center;">
-      <img src="{{ flash_item[2] }}" alt="{{ flash_item[1] }}" style="width: 100%; height: 110px; object-fit: cover; border-radius: 10px; margin-bottom: 0.5rem;">
-      <p style="color: var(--text-main); font-size: 0.85rem; margin-bottom: 0.5rem; font-weight: 500;">{{ flash_item[1] }}</p>
-      <form method="POST" action="{{ url_for('panel.borrar_flash', id=flash_item[0]) }}" class="form-inline" style="width: 100%;" onsubmit='return confirm({{ ("¿Eliminar el flash " ~ flash_item[1] ~ "?") | tojson }});'>
+      <img src="{{ flash_item.imagen }}" alt="{{ flash_item.titulo }}" style="width: 100%; height: 110px; object-fit: cover; border-radius: 10px; margin-bottom: 0.5rem;">
+      <p style="color: var(--text-main); font-size: 0.85rem; margin-bottom: 0.5rem; font-weight: 500;">{{ flash_item.titulo }}</p>
+      <form method="POST" action="{{ url_for('panel.borrar_flash', id=flash_item.id) }}" class="form-inline" style="width: 100%;" onsubmit='return confirm({{ ("¿Eliminar el flash " ~ flash_item.titulo ~ "?") | tojson }});'>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" style="width: 100%; font-size: 0.8rem;">🗑️ Borrar</button>
       </form>

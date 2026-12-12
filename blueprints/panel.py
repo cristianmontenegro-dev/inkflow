@@ -8,6 +8,8 @@ from sqlalchemy import func, or_
 from extensions import db
 from models import Configuracion, Flash, Reserva, Suscriptor
 from services import subir_imagen_flash
+# IMPORTANTE: Importamos la función que genera el link con la firma
+from services.pagos import link_whatsapp_pago 
 
 panel_bp = Blueprint("panel", __name__)
 
@@ -65,6 +67,10 @@ def admin():
     fechas_grafico = [fila[0] for fila in datos_grafico]
     precios_grafico = [float(fila[1] or 0) for fila in datos_grafico]
     config = Configuracion.obtener_o_crear()
+
+    # AQUÍ ESTÁ LA MAGIA: Generamos el link de WhatsApp (con la firma) para cada reserva
+    for reserva in reservas:
+        reserva.link_whatsapp = link_whatsapp_pago(reserva, config)
 
     return render_template(
         "admin.html",
