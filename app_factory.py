@@ -4,9 +4,10 @@ import os
 from dotenv import load_dotenv
 from flask import Flask, flash, redirect, render_template, session, url_for
 
+# Importaciones de extensiones (Limpias y sin duplicados)
+from extensions import db, migrate, csrf
 from blueprints import registrar_blueprints
 from config import CONFIG_BY_ENV, _sqlite_uri_desde_ruta, normalizar_database_url
-from extensions import db, migrate
 import models  # noqa: F401 - asegura registro de modelos para Flask-Migrate
 from services import (
     configurar_cloudinary,
@@ -32,7 +33,6 @@ def create_app(config_name: str | None = None) -> Flask:
     app = Flask(__name__)
     app.config.from_object(config_class)
 
-    # Resolver variables de entorno en tiempo de ejecución (clave para tests y load_dotenv)
     if env == "testing":
         test_db = normalizar_database_url(os.environ.get("TEST_DATABASE_URL"))
         if test_db:
@@ -53,8 +53,12 @@ def create_app(config_name: str | None = None) -> Flask:
         if os.environ.get("SECRET_KEY"):
             app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
 
+    # Inicialización de extensiones
     db.init_app(app)
     migrate.init_app(app, db)
+    csrf.init_app(app)
+    
+    # Servicios y Blueprints
     configurar_cloudinary(app)
     registrar_blueprints(app)
 
@@ -72,7 +76,8 @@ def create_app(config_name: str | None = None) -> Flask:
             mensaje_cobro_wa=mensaje_cobro_wa,
             link_whatsapp_pago=link_whatsapp_pago,
             limpiar_telefono_wa=limpiar_telefono_wa,
-            wompi_public_key=os.environ.get('pub_test_HDHSXu3HAsZ8pNV7NQjlmL3BH4QMeP8R', '') 
+            # CORREGIDO: Ahora busca la variable de entorno correctamente
+            wompi_public_key=os.environ.get('WOMPI_PUBLIC_KEY', '') 
         )
 
     @app.errorhandler(403)
