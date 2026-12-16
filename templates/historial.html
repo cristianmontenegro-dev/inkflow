@@ -22,16 +22,17 @@
     {% for reserva in lista_completadas %}
     <li class="ik-item" style="opacity: 0.9;">
       <div class="ik-item__info">
-        <span class="ik-item__name">{{ reserva[1] }}</span>
-        <span class="ik-item__detail">{{ reserva[3] }}</span>
+        <span class="ik-item__name">{{ reserva.nombre }}</span>
+        <span class="ik-item__detail">{{ reserva.idea }}</span>
         <span class="ik-item__meta" style="color: var(--green-light);">
-          ✅ Completado &nbsp;·&nbsp; 📅 {{ reserva[4] }} &nbsp;🕒 {{ reserva[5] }}
-          &nbsp;·&nbsp; <strong style="color: white;">Total: ${{ "{:,.0f}".format(reserva[6] or 0) }}</strong>
+          ✅ Completado &nbsp;·&nbsp; 📅 {{ reserva.fecha }} &nbsp;🕒 {{ reserva.hora }}
+          &nbsp;·&nbsp; <strong style="color: white;">Total: ${{ "{:,.0f}".format(reserva.precio or 0) }}</strong>
         </span>
       </div>
       <div class="ik-item__actions">
-        <span class="ik-badge ik-badge--id">ID: {{ reserva[0] }}</span>
-        <form method="POST" action="{{ url_for('panel.borrar', id=reserva[0]) }}" class="form-inline" onsubmit='return confirm("¿Borrar del historial permanentemente?");'>
+        <span class="ik-badge ik-badge--id">ID: {{ reserva.id }}</span>
+        <form method="POST" action="{{ url_for('panel.borrar', id=reserva.id) }}" class="form-inline" onsubmit='return confirm("¿Borrar del historial permanentemente?");'>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger">🗑️ Borrar</button>
         </form>
       </div>

@@ -10,6 +10,8 @@
     </div>
 
     <form method="POST" class="ik-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
       <div>
         <label class="ik-label">Tu correo</label>
         <input type="email" name="email" class="ik-input" placeholder="Tu correo electrónico" required>

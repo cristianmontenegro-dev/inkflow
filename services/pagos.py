@@ -1,76 +1,104 @@
-"""Servicios relacionados con métodos de pago y cobros por WhatsApp."""
-import os
+"""Servicios relacionados con métodos de pago, firma Wompi y cobros por WhatsApp."""
 import hashlib
+import os
+import re
 from urllib.parse import quote
-from models import Reserva
+
 
 def limpiar_telefono_wa(telefono: str | None) -> str:
-    if not telefono:
+    digitos = re.sub(r"\D", "", telefono or "")
+    if not digitos:
         return ""
-    return "".join(c for c in str(telefono) if c.isdigit())
+    if len(digitos) == 10 and digitos.startswith("3"):
+        return "57" + digitos
+    return digitos
+
+
+def _attr(obj, nombre: str, indice: int, default=""):
+    if obj is None:
+        return default
+    if hasattr(obj, nombre):
+        val = getattr(obj, nombre)
+        return default if val is None else val
+    try:
+        val = obj[indice]
+        return default if val is None else val
+    except (IndexError, KeyError, TypeError):
+        return default
+
 
 def generar_firma_integridad(referencia: str, monto_centavos: int, moneda: str = "COP") -> str:
     """Genera la firma SHA-256 requerida por Wompi."""
-    integrity_secret = os.environ.get('WOMPI_INTEGRITY_SECRET', '')
+    integrity_secret = (os.environ.get("WOMPI_INTEGRITY_SECRET") or "").strip()
     if not integrity_secret:
         return ""
     cadena_a_firmar = f"{referencia}{monto_centavos}{moneda}{integrity_secret}"
-    return hashlib.sha256(cadena_a_firmar.encode('utf-8')).hexdigest()
+    return hashlib.sha256(cadena_a_firmar.encode("utf-8")).hexdigest()
+
 
 def generar_url_wompi(reserva) -> str:
     """Genera el link de pago dinámico de Wompi con firma de integridad."""
-    public_key = os.environ.get('WOMPI_PUBLIC_KEY', '')
-    if not public_key:
+    public_key = (os.environ.get("WOMPI_PUBLIC_KEY") or "").strip()
+    if not public_key or not reserva or not getattr(reserva, "id", None):
         return ""
-        
-    monto_centavos = int((reserva.deposito or 0) * 100)
+
+    monto_centavos = int(round(float(getattr(reserva, "deposito", 0) or 0) * 100))
+    if monto_centavos <= 0:
+        return ""
+
     referencia = f"reserva_{reserva.id}"
-    firma = generar_firma_integridad(referencia, monto_centavos)
-    
-    url = f"https://checkout.wompi.co/p/?public-key={public_key}&currency=COP&amount-in-cents={monto_centavos}&reference={referencia}"
-    
+    firma = generar_firma_integridad(referencia, monto_centavos, "COP")
+
+    url = (
+        f"https://checkout.wompi.co/p/?public-key={public_key}"
+        f"&currency=COP&amount-in-cents={monto_centavos}&reference={referencia}"
+    )
     if firma:
         url += f"&signature:integrity={firma}"
-        
     return url
+
 
 def tiene_metodo_pago(config) -> bool:
     if not config:
         return False
-    tiene_nequi = config[7] if hasattr(config, '__getitem__') and len(config) > 7 else False
-    tiene_daviplata = config[8] if hasattr(config, '__getitem__') and len(config) > 8 else False
-    tiene_link = config[6] if hasattr(config, '__getitem__') and len(config) > 6 else False
-    return bool(tiene_nequi or tiene_daviplata or tiene_link)
+    nequi = str(_attr(config, "nequi", 7, "")).strip()
+    daviplata = str(_attr(config, "daviplata", 8, "")).strip()
+    link = str(_attr(config, "link_pago", 6, "")).strip()
+    public_key = (os.environ.get("WOMPI_PUBLIC_KEY") or "").strip()
+    return bool(nequi or daviplata or link or public_key)
+
 
 def mensaje_cobro_wa(reserva, config) -> str:
-    url_wompi = generar_url_wompi(reserva) or (config[6] if config and len(config) > 6 else "")
-    deposito = f"${reserva.deposito:,.0f} COP" if reserva.deposito else "el depósito"
-    
-    mensaje = f"Hola {reserva.nombre}, soy {config[1]}.\n"
-    mensaje += f"Para confirmar tu cita del {reserva.fecha} a las {reserva.hora}, por favor abona {deposito}:\n\n"
-    
-    if config and len(config) > 7 and config[7]:
-        titular = config[9] if len(config) > 9 and config[9] else ""
-        mensaje += f"• Nequi: {config[7]}"
-        if titular:
-            mensaje += f" (Titular: {titular})"
-        mensaje += "\n"
-        
-    if config and len(config) > 8 and config[8]:
-        mensaje += f"• Daviplata: {config[8]}\n"
-        
+    url_wompi = generar_url_wompi(reserva) or str(_attr(config, "link_pago", 6, "")).strip()
+    deposito_num = float(_attr(reserva, "deposito", 7, 0) or 0)
+    deposito_txt = f"${deposito_num:,.0f} COP" if deposito_num > 0 else "el depósito"
+    nombre_cliente = str(_attr(reserva, "nombre", 1, "")).strip()
+    nombre_artista = str(_attr(config, "nombre_artista", 1, "")).strip()
+    fecha = str(_attr(reserva, "fecha", 4, "")).strip()
+    hora = str(_attr(reserva, "hora", 5, "")).strip()
+    nequi = str(_attr(config, "nequi", 7, "")).strip()
+    daviplata = str(_attr(config, "daviplata", 8, "")).strip()
+    titular = str(_attr(config, "titular_pago", 9, "")).strip()
+
+    partes = [
+        f"Hola {nombre_cliente}, soy {nombre_artista}.",
+        f"Para confirmar tu cita del {fecha} a las {hora}, por favor abona {deposito_txt}:",
+    ]
+    if nequi:
+        titular_txt = f" (Titular: {titular})" if titular else ""
+        partes.append(f"• Nequi: {nequi}{titular_txt}")
+    if daviplata:
+        partes.append(f"• Daviplata / Llave: {daviplata}")
     if url_wompi:
-        mensaje += f"• Link de pago (Tarjeta/PSE): {url_wompi}\n"
-        
-    mensaje += "\nCuando realices el pago, envíame el comprobante por aquí para confirmar tu cupo. 🖤"
-    return mensaje
+        partes.append(f"• Link de pago (Tarjeta/PSE): {url_wompi}")
+
+    partes.append("Cuando realices el pago, envíame el comprobante por aquí para confirmar tu cupo. 🖤")
+    return "\n".join(partes)
+
 
 def link_whatsapp_pago(reserva, config) -> str:
-    telefono = limpiar_telefono_wa(reserva.telefono if hasattr(reserva, 'telefono') else None)
-    mensaje = mensaje_cobro_wa(reserva, config)
-    mensaje_codificado = quote(mensaje)
-    
-    if telefono:
-        return f"https://api.whatsapp.com/send?phone=57{telefono}&text={mensaje_codificado}"
-    else:
-        return f"https://api.whatsapp.com/send?text={mensaje_codificado}"
+    tel = limpiar_telefono_wa(_attr(reserva, "telefono", 10, ""))
+    texto = quote(mensaje_cobro_wa(reserva, config), safe="")
+    if tel:
+        return f"https://api.whatsapp.com/send?phone={tel}&text={texto}"
+    return f"https://api.whatsapp.com/send?text={texto}"

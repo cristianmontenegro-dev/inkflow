@@ -105,13 +105,18 @@
         <span class="ik-badge ik-badge--id">ID: {{ reserva.id }}</span>
         
         {% if reserva.pagado %}
-          <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">💸 Pagado</span>
+          <span class="ik-badge ik-badge--paid">💸 Pagado</span>
         {% else %}
-          <!-- EL LINK MÁGICO GENERADO EN PYTHON CON LA FIRMA -->
-          <a href="{{ reserva.link_whatsapp }}" target="_blank" class="btn btn--primary" style="background: #25D366; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none;">
-             💳 Enviar Link Pago
-          </a>
-          <a href="/pagar_deposito/{{ reserva.id }}" class="btn btn--ghost" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-color: #ffd700; color: #ffd700;" title="Marcar como pagado manualmente">💵 Manual</a>
+          {% if tiene_metodo_pago(config) %}
+            <a href="{{ reserva.link_whatsapp }}" target="_blank" class="ik-btn ik-btn--whatsapp ik-btn--sm">💳 Enviar Link Pago</a>
+            <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-copy-msg" data-msg="{{ mensaje_cobro_wa(reserva, config) }}" title="Copiar mensaje de cobro">📋 Copiar</button>
+          {% else %}
+            <a href="#quick-link-pago" onclick="document.getElementById('quick-link-pago').focus();" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Primero configura Nequi o tu link de pago">⚠️ Falta Pago</a>
+          {% endif %}
+          <form method="POST" action="{{ url_for('panel.pagar_deposito', id=reserva.id) }}" class="form-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--gold" title="Marcar como pagado manualmente">💵 Manual</button>
+          </form>
         {% endif %}
 
         <div style="display: flex; gap: 4px; margin-left: auto; align-items: center;">
