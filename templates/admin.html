@@ -103,28 +103,28 @@
       </div>
       <div class="ik-item__actions">
         <span class="ik-badge ik-badge--id">ID: {{ reserva.id }}</span>
-        
+
         {% if reserva.pagado %}
-          <span class="ik-badge ik-badge--paid">💸 Pagado</span>
+          <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">💸 Pagado</span>
         {% else %}
-          {% if tiene_metodo_pago(config) %}
-            <a href="{{ reserva.link_whatsapp }}" target="_blank" class="ik-btn ik-btn--whatsapp ik-btn--sm">💳 Enviar Link Pago</a>
-            <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-copy-msg" data-msg="{{ mensaje_cobro_wa(reserva, config) }}" title="Copiar mensaje de cobro">📋 Copiar</button>
-          {% else %}
-            <a href="#quick-link-pago" onclick="document.getElementById('quick-link-pago').focus();" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Primero configura Nequi o tu link de pago">⚠️ Falta Pago</a>
-          {% endif %}
+          <a href="{{ link_whatsapp_pago(reserva, config) }}" target="_blank" class="btn btn--primary" style="background: #25D366; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none;">
+            💳 Enviar Link Pago
+          </a>
+
           <form method="POST" action="{{ url_for('panel.pagar_deposito', id=reserva.id) }}" class="form-inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--gold" title="Marcar como pagado manualmente">💵 Manual</button>
+            <button type="submit" class="btn btn--ghost" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-color: #ffd700; color: #ffd700;" title="Marcar como pagado manualmente">💵 Manual</button>
           </form>
         {% endif %}
 
         <div style="display: flex; gap: 4px; margin-left: auto; align-items: center;">
-          <a href="/editar/{{ reserva.id }}" class="ik-btn ik-btn--ghost ik-btn--sm" title="Editar">✏️</a>
+          <a href="{{ url_for('panel.editar', id=reserva.id) }}" class="ik-btn ik-btn--ghost ik-btn--sm" title="Editar">✏️</a>
+
           <form method="POST" action="{{ url_for('panel.completar', id=reserva.id) }}" class="form-inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="ik-btn ik-btn--success ik-btn--sm" title="Completar">✅</button>
           </form>
+
           <form method="POST" action="{{ url_for('panel.borrar', id=reserva.id) }}" class="form-inline" onsubmit='return confirm({{ ("¿Borrar a " ~ reserva.nombre ~ "?") | tojson }});'>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Borrar">🗑️</button>
@@ -189,7 +189,7 @@
     const fechas = JSON.parse(canvas.dataset.fechas);
     const precios = JSON.parse(canvas.dataset.precios);
     const formatoCOP = (valor) => '$' + Number(valor || 0).toLocaleString('es-CO');
-    
+
     new Chart(canvas.getContext('2d'), {
       type: 'bar',
       data: {
