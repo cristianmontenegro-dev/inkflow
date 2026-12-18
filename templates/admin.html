@@ -86,38 +86,22 @@
   {% endif %}
 
   <!-- BOOKING LIST -->
-  {% if lista_reservas %}
-  <ul class="ik-list">
-    {% for reserva in lista_reservas %}
-    <li class="ik-item">
-      <div class="ik-item__info">
-        <span class="ik-item__name">{{ reserva[1] }}</span>
-        <span class="ik-item__detail">{{ reserva[3] }}</span>
-        <span class="ik-item__meta">
-          📅 {{ reserva[4] }} &nbsp;🕒 {{ reserva[5] }}
-          {% if reserva|length > 10 and reserva[10] %}&nbsp;·&nbsp; 📱 {{ reserva[10] }}{% endif %}
-          <br>
-          <strong>💰 Total: ${{ "{:,.0f}".format(reserva[6] or 0) }}</strong> &nbsp;·&nbsp;
-          <span style="color: var(--gold);">💵 Depósito: ${{ "{:,.0f}".format(reserva[7] or 0) }}</span>
-        </span>
-      </div>
-      <div class="ik-item__actions">
-        <span class="ik-badge ik-badge--id">ID: {{ reserva[0] }}</span>
-              {% if reserva[8] == 1 %}
-                <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">💸 Pagado</span>
-              {% else %}
-              
-                {% set monto_centavos = ((reserva[7] or 0) * 100) | int %}
-                {% set referencia = "reserva_" ~ reserva[0] %}
-                {% set url_wompi = "https://checkout.wompi.co/p/?public-key=" ~ wompi_public_key ~ "&currency=COP&amount-in-cents=" ~ monto_centavos ~ "&reference=" ~ referencia %}
-                {% set deposito = "{:,.0f}".format(reserva[7] or 0) %}
-                {% set mensaje = "Hola " ~ reserva[1] ~ ", soy " ~ config[1] ~ ". Para confirmar tu cita del " ~ reserva[4] ~ " a las " ~ reserva[5] ~ ", por favor abona $" ~ deposito ~ " aquí: " ~ url_wompi ~ " o a mi Nequi: " ~ config[7] ~ ". ¡Gracias!" %}
+        {% if reserva[8] == 1 %}
+          <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">💸 Pagado</span>
+        {% else %}
+          {% if reserva.link_whatsapp %}
+            <a href="{{ reserva.link_whatsapp }}" target="_blank" class="btn btn--primary" style="background: #25D366; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none;">
+              💳 Enviar Link Pago
+            </a>
+          {% else %}
+            <span class="badge" style="background: rgba(230, 57, 70, 0.2); color: #ff8fa3; border: 1px solid rgba(230,57,70,.3);">⚠️ Falta link Wompi</span>
+          {% endif %}
 
-                <a href="https://api.whatsapp.com/send?text={{ mensaje | urlencode }}" target="_blank" class="btn btn--primary" style="background: #25D366; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none;">
-                   💳 Enviar Link Pago
-                </a>
-                <a href="/pagar_deposito/{{ reserva[0] }}" class="btn btn--ghost" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-color: #ffd700; color: #ffd700;" title="Marcar como pagado manualmente">💵 Manual</a>
-              {% endif %}
+          <form method="POST" action="/pagar_deposito/{{ reserva[0] }}" class="form-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn--ghost" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-color: #ffd700; color: #ffd700;" title="Marcar como pagado manualmente">💵 Manual</button>
+          </form>
+        {% endif %}
 
         <div style="display: flex; gap: 4px; margin-left: auto; align-items: center;">
           <a href="/editar/{{ reserva[0] }}" class="ik-btn ik-btn--ghost ik-btn--sm" title="Editar">✏️</a>
