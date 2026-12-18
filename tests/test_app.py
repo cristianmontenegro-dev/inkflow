@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 import shutil
 import sqlite3
@@ -14,6 +16,11 @@ from models import Configuracion, Reserva
 from scripts.backup_db import crear_backup_json
 from scripts.migrar_sqlite_a_db import migrar_desde_sqlite
 from scripts.restore_db import restaurar_backup_json
+from services.pagos import (
+    generar_firma_integridad,
+    generar_url_wompi,
+    link_whatsapp_pago,
+)
 
 
 @pytest.fixture
@@ -249,3 +256,107 @@ def test_sqlite_copy_migration_and_backup_restore(tmp_path, monkeypatch):
     restaurado = restaurar_backup_json(str(backup_file), env_name="testing")
     assert restaurado["reservas"][0] == restaurado["reservas"][1]
     assert restaurado["reservas"][1] == conteos["reservas"][1]
+
+
+def test_wompi_signature_url_billing_and_whatsapp(client, monkeypatch):
+    monkeypatch.setenv("WOMPI_PUBLIC_KEY", "pub_test_12345")
+    monkeypatch.setenv("WOMPI_INTEGRITY_SECRET", "test_integrity_secret")
+
+    client.post("/reservar", data={
+        "nombre": "Valeria", "email": "valeria@test.com", "telefono": "573001234567",
+        "idea": "Loto", "precio": "200000", "deposito": "60000",
+        "fecha": "2099-12-25", "hora": "10:00",
+    })
+
+    with client.application.app_context():
+        reserva = Reserva.query.filter_by(email="valeria@test.com").first()
+        reserva_id = reserva.id
+        config = Configuracion.obtener_o_crear()
+        esperado = hashlib.sha256(f"reserva_{reserva_id}6000000COPtest_integrity_secret".encode("utf-8")).hexdigest()
+        assert generar_firma_integridad(f"reserva_{reserva_id}", 6000000, "COP") == esperado
+
+        url_wompi = generar_url_wompi(reserva)
+        assert "public-key=pub_test_12345" in url_wompi
+        assert f"reference=reserva_{reserva_id}" in url_wompi
+        assert "amount-in-cents=6000000" in url_wompi
+        assert f"signature:integrity={esperado}" in url_wompi
+
+        wa = link_whatsapp_pago(reserva, config)
+        assert "phone=573001234567" in wa
+        assert "5757" not in wa
+        assert "signature%3Aintegrity" in wa
+
+    billing_res = client.get(f"/billing/pagar/{reserva_id}", follow_redirects=False)
+    assert billing_res.status_code == 302
+    assert url_wompi == billing_res.headers["Location"]
+
+
+def test_wompi_webhook_approved_and_signature_validation(client, monkeypatch):
+    client.post("/reservar", data={
+        "nombre": "Mateo", "email": "mateo@test.com", "telefono": "3105556677",
+        "idea": "Serpiente", "precio": "300000", "deposito": "90000",
+        "fecha": "2099-12-26", "hora": "14:00",
+    })
+    with client.application.app_context():
+        reserva_id = Reserva.query.filter_by(email="mateo@test.com").first().id
+
+    payload_dict = {
+        "event": "transaction.updated",
+        "data": {"transaction": {"status": "APPROVED", "reference": f"reserva_{reserva_id}"}},
+        "timestamp": 1700000000,
+    }
+    raw_body = json.dumps(payload_dict)
+
+    # 1. Con secreto configurado, firma inválida -> 401
+    monkeypatch.setenv("WOMPI_EVENT_SECRET", "evt_secret_prod")
+    bad = client.post(
+        "/webhook/wompi",
+        data=raw_body,
+        content_type="application/json",
+        headers={"X-Event-Checksum": "firma_falsa", "X-Event-Timestamp": "1700000000"},
+    )
+    assert bad.status_code == 401
+
+    # 2. Firma válida -> 200 y reserva.pagado == True
+    firma_ok = hashlib.sha256(f"1700000000{raw_body}evt_secret_prod".encode("utf-8")).hexdigest()
+    ok = client.post(
+        "/webhook/wompi",
+        data=raw_body,
+        content_type="application/json",
+        headers={"X-Event-Checksum": firma_ok, "X-Event-Timestamp": "1700000000"},
+    )
+    assert ok.status_code == 200
+    with client.application.app_context():
+        assert db.session.get(Reserva, reserva_id).pagado is True
+
+
+def test_csrf_enforced_when_enabled_and_webhook_exempt(tmp_path, monkeypatch):
+    db_file = tmp_path / "csrf_test.db"
+    monkeypatch.setenv("DATABASE_PATH", str(db_file))
+    monkeypatch.setenv("SECRET_KEY", "csrf-test-secret")
+    monkeypatch.setenv("ADMIN_USER", "admin_test")
+    monkeypatch.setenv("ADMIN_PASS", "clave_segura_test")
+    monkeypatch.delenv("WOMPI_EVENT_SECRET", raising=False)
+
+    app = create_app("development")
+    with app.app_context():
+        db.create_all()
+        Configuracion.obtener_o_crear()
+
+    with app.test_client() as c:
+        # POST sin csrf_token en formulario debe ser rechazado (400)
+        res_sin_csrf = c.post("/login", data={"usuario": "admin_test", "contrasena": "clave_segura_test"})
+        assert res_sin_csrf.status_code == 400
+
+        # Webhook Wompi está exento de CSRF (@csrf.exempt)
+        res_webhook = c.post(
+            "/webhook/wompi",
+            data=json.dumps({"event": "transaction.updated", "data": {"transaction": {"status": "PENDING"}}}),
+            content_type="application/json",
+        )
+        assert res_webhook.status_code == 200
+
+    with app.app_context():
+        db.session.remove()
+        db.engine.dispose()
+

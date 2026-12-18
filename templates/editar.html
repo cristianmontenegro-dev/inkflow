@@ -10,31 +10,33 @@
   <h2 class="ik-title ik-title--left ik-title--sm">✏️ Editar Reserva</h2>
 
   <div class="ik-card" style="margin-top: 1.5rem;">
-    <form action="/editar/{{ reserva[0] }}" method="POST" class="ik-form">
+    <form action="/editar/{{ reserva.id }}" method="POST" class="ik-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
       <div>
         <label class="ik-label">Nombre del cliente</label>
-        <input type="text" name="nombre" class="ik-input" value="{{ reserva[1] }}" required>
+        <input type="text" name="nombre" class="ik-input" value="{{ reserva.nombre }}" required>
       </div>
       <div>
         <label class="ik-label">Email</label>
-        <input type="email" name="email" class="ik-input" value="{{ reserva[2] }}" required>
+        <input type="email" name="email" class="ik-input" value="{{ reserva.email }}" required>
       </div>
       <div>
         <label class="ik-label">WhatsApp / Teléfono</label>
-        <input type="tel" name="telefono" class="ik-input" value="{{ reserva[10] if reserva|length > 10 and reserva[10] else '' }}" placeholder="Ej: 3001234567">
+        <input type="tel" name="telefono" class="ik-input" value="{{ reserva.telefono or '' }}" placeholder="Ej: 3001234567">
       </div>
       <div>
         <label class="ik-label">Idea del tatuaje</label>
-        <input type="text" name="idea" class="ik-input" value="{{ reserva[3] }}" required>
+        <input type="text" name="idea" class="ik-input" value="{{ reserva.idea }}" required>
       </div>
       <div class="ik-form-row">
         <div>
           <label class="ik-label">Fecha</label>
-          <input type="date" name="fecha" class="ik-input" value="{{ reserva[4] }}" required>
+          <input type="date" name="fecha" class="ik-input" value="{{ reserva.fecha }}" required>
         </div>
         <div>
           <label class="ik-label">Hora</label>
-          <input type="time" name="hora" class="ik-input" value="{{ reserva[5] }}" required>
+          <input type="time" name="hora" class="ik-input" value="{{ reserva.hora }}" required>
         </div>
       </div>
       <button type="submit" class="ik-btn ik-btn--primary ik-btn--full" style="margin-top: 0.5rem;">Guardar Cambios</button>

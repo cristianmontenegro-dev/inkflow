@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from extensions import db
 from models import Configuracion, Flash, Resena, Reserva, Suscriptor
-from services import enviar_alerta_telegram, fecha_hoy_bogota
+from services import enviar_alerta_telegram, fecha_hoy_bogota, generar_url_wompi
 
 publico_bp = Blueprint("publico", __name__)
 
@@ -18,12 +18,18 @@ def inicio():
     resenas = Resena.query.order_by(Resena.id.desc()).limit(3).all()
     config = Configuracion.obtener_o_crear()
     reserva_reciente = session.pop("reserva_reciente", None)
+    url_wompi_reciente = ""
+    if reserva_reciente and reserva_reciente.get("id"):
+        reserva_obj = db.session.get(Reserva, reserva_reciente["id"])
+        if reserva_obj:
+            url_wompi_reciente = generar_url_wompi(reserva_obj)
     return render_template(
         "index.html",
         lista_flashes=flashes,
         lista_resenas=resenas,
         config=config,
         reserva_reciente=reserva_reciente,
+        url_wompi_reciente=url_wompi_reciente,
     )
 
 
@@ -78,6 +84,7 @@ def reservar():
     db.session.commit()
 
     session["reserva_reciente"] = {
+        "id": nueva_reserva.id,
         "nombre": nombre,
         "fecha": fecha,
         "hora": hora,

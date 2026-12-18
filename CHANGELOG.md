@@ -2,30 +2,26 @@
 
 Todos los cambios notables de este proyecto se documentan aquí, siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
-### 🚀 Planeado
-- Migración a PostgreSQL con Flask-SQLAlchemy y Alembic para persistencia en producción.
-- Tokens CSRF con Flask-WTF y Webhooks automáticos de Wompi/MercadoPago.
+## [2.0.0] - 2026-12-16
+### 🏗️ Arquitectura y Persistencia
+- Reestructuración modular a **Application Factory (`create_app`)** y **Blueprints** (`publico`, `auth`, `panel`, `webhooks`, `billing`, `superadmin`).
+- Migración de `sqlite3` directo a **SQLAlchemy + Flask-Migrate (Alembic)** compatible con **PostgreSQL** en producción.
+- Scripts de migración desde SQLite (`scripts/migrar_sqlite_a_db.py`), respaldos/restauración (`scripts/backup_db.py`, `scripts/restore_db.py`) y soporte **Docker Compose**.
+
+### 💳 Pasarela Wompi y Seguridad
+- Generación de links de pago **Wompi** con firma de integridad **SHA-256** (`generar_firma_integridad` y `generar_url_wompi`).
+- Endpoint `/webhook/wompi` con validación de autenticidad y confirmación automática (`reserva.pagado = True`) para transacciones `APPROVED`.
+- Protección **CSRF (`Flask-WTF`)** en todos los formularios `POST` del sitio (con `@csrf.exempt` exclusivo para el webhook).
+- Limpieza de plantillas a atributos ORM limpios, formulario `POST` con CSRF para el botón Manual (`/pagar_deposito/<id>`) y páginas de error `403`, `404`, `405` y `500`.
 
 ## [1.3.0] - 2026-12-03
 ### 🛡️ Seguridad y Refactor
-- Eliminación de credenciales y secretos hardcodeados en `App.py`; lectura estricta desde variables de entorno.
-- Rutas mutables (`/completar`, `/pagar_deposito`, `/borrar`, `/borrar_flash`) restringidas a `POST` únicamente + manejador `405` y formularios `<form method="POST">` en templates.
-- Protección de `/mi-perfil` con doble validación (correo + teléfono), límite de 5 intentos fallidos por 10 minutos y enmascarado de teléfono (`•••• 1966`).
-- Cabeceras de seguridad HTTP (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) y cookies de sesión seguras.
-
-### ✨ Agregado
-- Alertas instantáneas por **Telegram** al recibir una nueva reserva.
-- Gráfico de ingresos con **Chart.js 4.4.1**, formato en COP, tooltip oscuro y estado vacío controlado.
-- Sistema unificado de notificaciones en `templates/_flash.html` con auto-cierre a 6 segundos.
-- Suite de pruebas automatizadas con **Pytest** (`tests/test_app.py`) y pipeline CI en **GitHub Actions**.
-- Plantilla `.env.example`, `CONTRIBUTING.md`, `CHANGELOG.md` y documentación ampliada.
+- Lectura estricta de secretos desde variables de entorno, rutas `POST`-only y protección de `/mi-perfil`.
+- Alertas por Telegram, Chart.js `4.4.1`, `_flash.html` unificado, Pytest y GitHub Actions CI.
 
 ## [1.2.0] - 2026-11-30
 ### ✨ Agregado
-- Métodos de pago locales (**Nequi**, **Daviplata/Llave** y **Link de Pago**) con copia en 1 clic.
-- Galería de flashes con Lightbox y reserva pre-llenada.
-- Exportación financiera a **Excel (`.csv` UTF-8 BOM)** y buscador en `/admin`.
+- Métodos de pago locales (**Nequi**, **Daviplata/Llave** y **Link de Pago**), Lightbox de flashes y exportación `.csv`.
 
 ## [1.1.0] - 2026-11-27
 ### 🎨 Diseño

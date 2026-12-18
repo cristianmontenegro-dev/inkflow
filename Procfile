@@ -1,1 +1,1 @@
-web: python -m flask --app App db upgrade && gunicorn App:app
+web: gunicorn App:app
