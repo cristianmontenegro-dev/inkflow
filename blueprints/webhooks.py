@@ -22,25 +22,58 @@ def _extraer_valor_anidado(data: dict, ruta: str):
     return actual
 
 
-def _validar_firma_wompi(data: dict, raw_payload: str, secret: str) -> bool:
-    """Valida firma tanto por X-Event-Checksum (header) como por signature.checksum de Wompi."""
-    checksum_header = (request.headers.get("X-Event-Checksum") or "").strip()
-    timestamp_header = request.headers.get("X-Event-Timestamp", "")
-
-    if checksum_header:
-        concatenado = f"{timestamp_header}{raw_payload}{secret}"
-        esperado = hashlib.sha256(concatenado.encode("utf-8")).hexdigest()
-        return hmac.compare_digest(esperado.lower(), checksum_header.lower())
-
+def _calcular_checksum_wompi(data: dict, secret: str) -> str:
+    """Algoritmo oficial Wompi: SHA256(valores_properties + timestamp + secret)."""
     signature = data.get("signature") if isinstance(data, dict) else None
-    if isinstance(signature, dict) and signature.get("checksum"):
-        propiedades = signature.get("properties") or []
-        valores = "".join(str(_extraer_valor_anidado(data.get("data", {}), p)) for p in propiedades)
-        timestamp = str(data.get("timestamp", ""))
-        concatenado = f"{valores}{timestamp}{secret}"
-        esperado = hashlib.sha256(concatenado.encode("utf-8")).hexdigest()
-        return hmac.compare_digest(esperado.lower(), str(signature["checksum"]).lower())
+    if not isinstance(signature, dict):
+        return ""
+    propiedades = signature.get("properties") or []
+    if not propiedades:
+        return ""
 
+    data_root = data.get("data", {}) or {}
+    transaction_root = data_root.get("transaction", {}) if isinstance(data_root, dict) else {}
+
+    valores = []
+    for prop in propiedades:
+        val = _extraer_valor_anidado(data_root, prop)
+        if val == "":
+            val = _extraer_valor_anidado(transaction_root, prop)
+        valores.append(str(val))
+
+    timestamp = str(data.get("timestamp", ""))
+    concatenado = "".join(valores) + timestamp + secret
+    return hashlib.sha256(concatenado.encode("utf-8")).hexdigest()
+
+
+def _validar_firma_wompi(data: dict, raw_payload: str, secret: str) -> bool:
+    """Valida firma probando el algoritmo Wompi contra body checksum y header X-Event-Checksum."""
+    checksum_header = (request.headers.get("X-Event-Checksum") or "").strip().lower()
+    signature = data.get("signature") if isinstance(data, dict) else None
+    checksum_body = ""
+    if isinstance(signature, dict) and signature.get("checksum"):
+        checksum_body = str(signature["checksum"]).strip().lower()
+
+    esperado = _calcular_checksum_wompi(data, secret).lower()
+
+    if checksum_body and esperado and hmac.compare_digest(esperado, checksum_body):
+        return True
+    if checksum_header and esperado and hmac.compare_digest(esperado, checksum_header):
+        return True
+
+    # Fallback: algunos Wompi envían header con timestamp+raw+secret
+    if checksum_header:
+        timestamp_header = request.headers.get("X-Event-Timestamp", "")
+        concatenado = f"{timestamp_header}{raw_payload}{secret}"
+        esperado2 = hashlib.sha256(concatenado.encode("utf-8")).hexdigest().lower()
+        if hmac.compare_digest(esperado2, checksum_header):
+            return True
+
+    logger.warning(
+        "Firma Wompi inválida. Header=%s Body=%s Esperado=%s HeaderVal=%s BodyVal=%s",
+        bool(checksum_header), bool(checksum_body), esperado[:12],
+        checksum_header[:12], checksum_body[:12],
+    )
     return False
 
 
@@ -59,7 +92,6 @@ def wompi_webhook():
         if secret:
             if checksum_header or tiene_signature_body:
                 if not _validar_firma_wompi(data, raw_payload, secret):
-                    logger.warning("Firma de Webhook Wompi inválida")
                     return jsonify({"status": "unauthorized"}), 401
             elif es_produccion:
                 logger.warning("Webhook Wompi sin firma en producción")
