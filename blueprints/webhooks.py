@@ -61,7 +61,6 @@ def _validar_firma_wompi(data: dict, raw_payload: str, secret: str) -> bool:
     if checksum_header and esperado and hmac.compare_digest(esperado, checksum_header):
         return True
 
-    # Fallback: algunos Wompi envían header con timestamp+raw+secret
     if checksum_header:
         timestamp_header = request.headers.get("X-Event-Timestamp", "")
         concatenado = f"{timestamp_header}{raw_payload}{secret}"
@@ -103,7 +102,23 @@ def wompi_webhook():
             transaction = data.get("data", {}).get("transaction", {})
             if transaction.get("status") == "APPROVED":
                 reference = str(transaction.get("reference") or "")
-                if reference.startswith("reserva_"):
+
+                if reference.startswith("saldo_reserva_"):
+                    try:
+                        reserva_id = int(reference.replace("saldo_reserva_", "", 1))
+                    except ValueError:
+                        return jsonify({"status": "invalid_reference"}), 400
+
+                    reserva = db.session.get(Reserva, reserva_id)
+                    if reserva and not reserva.saldo_pagado:
+                        reserva.saldo_pagado = True
+                        db.session.commit()
+                        logger.info(
+                            "Saldo de reserva %s marcado como pagado vía webhook Wompi.",
+                            reserva_id,
+                        )
+
+                elif reference.startswith("reserva_"):
                     try:
                         reserva_id = int(reference.split("_", 1)[1])
                     except ValueError:
@@ -113,7 +128,10 @@ def wompi_webhook():
                     if reserva and not reserva.pagado:
                         reserva.pagado = True
                         db.session.commit()
-                        logger.info("Reserva %s marcada como pagada vía webhook Wompi.", reserva_id)
+                        logger.info(
+                            "Reserva %s marcada como pagada (depósito) vía webhook Wompi.",
+                            reserva_id,
+                        )
 
         return jsonify({"status": "success"}), 200
     except Exception as exc:

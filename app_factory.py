@@ -4,7 +4,6 @@ import os
 from dotenv import load_dotenv
 from flask import Flask, flash, redirect, render_template, session, url_for
 
-# Importaciones de extensiones (Limpias y sin duplicados)
 from extensions import db, migrate, csrf
 from blueprints import registrar_blueprints
 from config import CONFIG_BY_ENV, _sqlite_uri_desde_ruta, normalizar_database_url
@@ -13,6 +12,7 @@ from services import (
     configurar_cloudinary,
     limpiar_telefono_wa,
     link_whatsapp_pago,
+    link_whatsapp_saldo,   # <-- NUEVO
     mensaje_cobro_wa,
     tiene_metodo_pago,
 )
@@ -53,12 +53,10 @@ def create_app(config_name: str | None = None) -> Flask:
         if os.environ.get("SECRET_KEY"):
             app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
 
-    # Inicialización de extensiones
     db.init_app(app)
     migrate.init_app(app, db)
     csrf.init_app(app)
-    
-    # Servicios y Blueprints
+
     configurar_cloudinary(app)
     registrar_blueprints(app)
 
@@ -75,9 +73,9 @@ def create_app(config_name: str | None = None) -> Flask:
             tiene_metodo_pago=tiene_metodo_pago,
             mensaje_cobro_wa=mensaje_cobro_wa,
             link_whatsapp_pago=link_whatsapp_pago,
+            link_whatsapp_saldo=link_whatsapp_saldo,   # <-- NUEVO
             limpiar_telefono_wa=limpiar_telefono_wa,
-            # CORREGIDO: Ahora busca la variable de entorno correctamente
-            wompi_public_key=os.environ.get('WOMPI_PUBLIC_KEY', '') 
+            wompi_public_key=os.environ.get("WOMPI_PUBLIC_KEY", ""),
         )
 
     @app.errorhandler(403)
