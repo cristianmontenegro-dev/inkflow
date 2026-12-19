@@ -89,6 +89,7 @@
   {% if lista_reservas %}
   <ul class="ik-list">
     {% for reserva in lista_reservas %}
+    {% set saldo_pendiente = (reserva.precio or 0) - (reserva.deposito or 0) %}
     <li class="ik-item">
       <div class="ik-item__info">
         <span class="ik-item__name">{{ reserva.nombre }}</span>
@@ -99,13 +100,26 @@
           <br>
           <strong>💰 Total: ${{ "{:,.0f}".format(reserva.precio or 0) }}</strong> &nbsp;·&nbsp;
           <span style="color: var(--gold);">💵 Depósito: ${{ "{:,.0f}".format(reserva.deposito or 0) }}</span>
+          {% if saldo_pendiente > 0 %}
+          &nbsp;·&nbsp;
+          <span style="color: #ff8fa3;">⏳ Saldo: ${{ "{:,.0f}".format(saldo_pendiente) }}</span>
+          {% endif %}
         </span>
       </div>
       <div class="ik-item__actions">
         <span class="ik-badge ik-badge--id">ID: {{ reserva.id }}</span>
 
-        {% if reserva.pagado %}
-          <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">💸 Pagado</span>
+        {% if reserva.saldo_pagado %}
+          <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">✅ Pagado 100%</span>
+        {% elif reserva.pagado %}
+          <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">💸 Depósito pagado</span>
+          {% if saldo_pendiente > 0 %}
+            <a href="{{ link_whatsapp_saldo(reserva, config) }}" target="_blank"
+               class="btn btn--primary"
+               style="background: #ffb703; color: #000; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none; font-weight: 700;">
+               💰 Cobrar Saldo (${{ "{:,.0f}".format(saldo_pendiente) }})
+            </a>
+          {% endif %}
         {% else %}
           <a href="{{ link_whatsapp_pago(reserva, config) }}" target="_blank" class="btn btn--primary" style="background: #25D366; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none;">
             💳 Enviar Link Pago

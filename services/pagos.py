@@ -37,7 +37,7 @@ def generar_firma_integridad(referencia: str, monto_centavos: int, moneda: str =
 
 
 def generar_url_wompi(reserva) -> str:
-    """Genera el link de pago dinámico de Wompi con firma de integridad."""
+    """Genera el link de pago dinámico de Wompi para el DEPÓSITO."""
     public_key = (os.environ.get("WOMPI_PUBLIC_KEY") or "").strip()
     if not public_key or not reserva or not getattr(reserva, "id", None):
         return ""
@@ -47,6 +47,31 @@ def generar_url_wompi(reserva) -> str:
         return ""
 
     referencia = f"reserva_{reserva.id}"
+    firma = generar_firma_integridad(referencia, monto_centavos, "COP")
+
+    url = (
+        f"https://checkout.wompi.co/p/?public-key={public_key}"
+        f"&currency=COP&amount-in-cents={monto_centavos}&reference={referencia}"
+    )
+    if firma:
+        url += f"&signature:integrity={firma}"
+    return url
+
+
+def generar_url_wompi_saldo(reserva) -> str:
+    """Genera el link de Wompi para cobrar el SALDO restante (precio - depósito)."""
+    public_key = (os.environ.get("WOMPI_PUBLIC_KEY") or "").strip()
+    if not public_key or not reserva or not getattr(reserva, "id", None):
+        return ""
+
+    precio = float(getattr(reserva, "precio", 0) or 0)
+    deposito = float(getattr(reserva, "deposito", 0) or 0)
+    saldo = precio - deposito
+    if saldo <= 0:
+        return ""
+
+    monto_centavos = int(round(saldo * 100))
+    referencia = f"saldo_reserva_{reserva.id}"
     firma = generar_firma_integridad(referencia, monto_centavos, "COP")
 
     url = (
@@ -99,6 +124,46 @@ def mensaje_cobro_wa(reserva, config) -> str:
 def link_whatsapp_pago(reserva, config) -> str:
     tel = limpiar_telefono_wa(_attr(reserva, "telefono", 10, ""))
     texto = quote(mensaje_cobro_wa(reserva, config), safe="")
+    if tel:
+        return f"https://api.whatsapp.com/send?phone={tel}&text={texto}"
+    return f"https://api.whatsapp.com/send?text={texto}"
+
+
+def mensaje_cobro_saldo_wa(reserva, config) -> str:
+    """Mensaje de WhatsApp para cobrar el saldo restante (precio - depósito)."""
+    url_wompi = generar_url_wompi_saldo(reserva)
+    if not url_wompi:
+        return ""
+    precio = float(_attr(reserva, "precio", 6, 0) or 0)
+    deposito = float(_attr(reserva, "deposito", 7, 0) or 0)
+    saldo = precio - deposito
+    nombre_cliente = str(_attr(reserva, "nombre", 1, "")).strip()
+    nombre_artista = str(_attr(config, "nombre_artista", 1, "")).strip()
+    fecha = str(_attr(reserva, "fecha", 4, "")).strip()
+    hora = str(_attr(reserva, "hora", 5, "")).strip()
+    nequi = str(_attr(config, "nequi", 7, "")).strip()
+    titular = str(_attr(config, "titular_pago", 9, "")).strip()
+
+    partes = [
+        f"Hola {nombre_cliente}, soy {nombre_artista}.",
+        f"Tu cita es el {fecha} a las {hora}. El saldo pendiente es ${saldo:,.0f} COP.",
+        f"• Link de pago (Tarjeta/PSE): {url_wompi}",
+    ]
+    if nequi:
+        titular_txt = f" (Titular: {titular})" if titular else ""
+        partes.append(f"• Nequi: {nequi}{titular_txt}")
+
+    partes.append("Cuando realices el pago, envíame el comprobante por aquí. 🖤")
+    return "\n".join(partes)
+
+
+def link_whatsapp_saldo(reserva, config) -> str:
+    """Link de WhatsApp para cobrar el saldo restante."""
+    mensaje = mensaje_cobro_saldo_wa(reserva, config)
+    if not mensaje:
+        return ""
+    tel = limpiar_telefono_wa(_attr(reserva, "telefono", 10, ""))
+    texto = quote(mensaje, safe="")
     if tel:
         return f"https://api.whatsapp.com/send?phone={tel}&text={texto}"
     return f"https://api.whatsapp.com/send?text={texto}"

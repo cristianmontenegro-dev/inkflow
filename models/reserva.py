@@ -17,6 +17,7 @@ class Reserva(TupleCompatMixin, db.Model):
         "pagado",
         "estado",
         "telefono",
+        "saldo_pagado",  # <-- NUEVO (al final para no romper índices existentes)
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -30,6 +31,7 @@ class Reserva(TupleCompatMixin, db.Model):
     pagado = db.Column(db.Boolean, default=False, nullable=False)
     estado = db.Column(db.String(30), default="pendiente", nullable=False, index=True)
     telefono = db.Column(db.String(30), default="", nullable=False)
+    saldo_pagado = db.Column(db.Boolean, default=False, nullable=False)  # <-- NUEVO
 
     def to_dict(self) -> dict:
         return {col: getattr(self, col) for col in self._column_order}
