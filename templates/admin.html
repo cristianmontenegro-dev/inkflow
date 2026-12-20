@@ -10,11 +10,261 @@
 {% endblock %}
 
 {% block content %}
+<style>
+  /* ==========================================
+     ADMIN PREMIUM — Estilos exclusivos InkFlow
+     ========================================== */
+  .ik-item--booking {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 1.75rem;
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    border-left: 3px solid transparent;
+    position: relative;
+    overflow: hidden;
+  }
+  .ik-item--booking::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .ik-item--booking:hover {
+    border-left-color: var(--accent);
+    transform: translateY(-3px);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+  }
+  .ik-item--booking:hover::before { opacity: 1; }
+
+  .booking-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .booking-name {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.5px;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .booking-id {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    background: rgba(255,255,255,0.05);
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    border: 1px solid var(--border-subtle);
+    font-weight: 600;
+  }
+  .booking-idea {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    margin: 0.35rem 0 0;
+    font-weight: 500;
+  }
+
+  .booking-meta {
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    padding: 0.85rem 1rem;
+    background: rgba(255,255,255,0.02);
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+  }
+  .booking-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  /* Status badges premium */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.95rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .status-badge--pending {
+    background: rgba(230, 57, 70, 0.12);
+    color: #ff8fa3;
+    border: 1px solid rgba(230, 57, 70, 0.4);
+  }
+  .status-badge--partial {
+    background: rgba(255, 183, 3, 0.12);
+    color: #ffb703;
+    border: 1px solid rgba(255, 183, 3, 0.4);
+  }
+  .status-badge--paid {
+    background: rgba(45, 106, 79, 0.25);
+    color: #95d5b2;
+    border: 1px solid #2d6a4f;
+  }
+
+  /* Payment summary grid */
+  .booking-payment {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 0.75rem;
+  }
+  .payment-cell {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 0.85rem 1rem;
+    transition: border-color 0.2s;
+  }
+  .payment-cell:hover { border-color: rgba(255,255,255,0.15); }
+  .payment-cell__label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--text-muted);
+    margin-bottom: 0.35rem;
+    font-weight: 700;
+  }
+  .payment-cell__value {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.5px;
+  }
+  .payment-cell--deposit .payment-cell__value { color: var(--gold); }
+  .payment-cell--balance .payment-cell__value { color: #ff8fa3; }
+  .payment-cell--paid .payment-cell__value { color: #95d5b2; }
+
+  /* Progress bar */
+  .booking-progress__track {
+    height: 8px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 0.5rem;
+  }
+  .booking-progress__fill {
+    height: 100%;
+    background: linear-gradient(90deg, #2d6a4f 0%, #95d5b2 100%);
+    border-radius: 999px;
+    transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 0 12px rgba(149, 213, 178, 0.5);
+  }
+  .booking-progress__label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+  .booking-progress__label strong { color: var(--text-main); }
+
+  /* Action buttons */
+  .booking-actions {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: 0.25rem;
+  }
+  .pay-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.7rem 1.2rem;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    white-space: nowrap;
+  }
+  .pay-btn:hover { transform: translateY(-2px); }
+  .pay-btn--deposit {
+    background: linear-gradient(135deg, #25D366, #128C7E);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(37, 211, 102, 0.3);
+  }
+  .pay-btn--total {
+    background: linear-gradient(135deg, #0d6efd, #0a58ca);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(13, 110, 253, 0.3);
+  }
+  .pay-btn--balance {
+    background: linear-gradient(135deg, #ffb703, #fb8500);
+    color: #000;
+    box-shadow: 0 4px 14px rgba(255, 183, 3, 0.3);
+  }
+  .pay-btn--manual {
+    background: transparent;
+    color: #ffd700;
+    border: 1px solid rgba(255, 215, 0, 0.4);
+  }
+  .pay-btn--manual:hover {
+    background: rgba(255, 215, 0, 0.08);
+    border-color: rgba(255, 215, 0, 0.7);
+  }
+
+  /* Icon buttons */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(255,255,255,0.02);
+    color: var(--text-muted);
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 1rem;
+  }
+  .icon-btn:hover {
+    background: rgba(255,255,255,0.06);
+    color: var(--text-main);
+    transform: translateY(-1px);
+  }
+  .icon-btn--edit:hover { color: #60a5fa; border-color: rgba(96,165,250,0.5); }
+  .icon-btn--complete:hover { color: #95d5b2; border-color: rgba(45,106,79,0.7); background: rgba(45,106,79,0.15); }
+  .icon-btn--delete:hover { color: var(--accent); border-color: rgba(230,57,70,0.5); background: rgba(230,57,70,0.1); }
+
+  @media (max-width: 640px) {
+    .ik-item--booking { padding: 1.25rem; }
+    .booking-name { font-size: 1.15rem; }
+    .booking-actions { width: 100%; }
+    .pay-btn { flex: 1 1 auto; justify-content: center; }
+  }
+</style>
+
 <div class="ik-wide">
 
   <!-- PAGE HEADER -->
   <div class="ik-page-header">
-    <h1 class="ik-title ik-title--left" style="margin-bottom: 0;">🔒 Panel de Administrador</h1>
+    <div>
+      <h1 class="ik-title ik-title--left" style="margin-bottom: 0.25rem;">🔒 Panel de Administrador</h1>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">Gestiona tus citas, cobros y diseños</p>
+    </div>
     <div class="ik-page-header__actions">
       <a href="/configuracion" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--blue">⚙️ Configuración</a>
       <a href="/logout" class="ik-btn ik-btn--ghost ik-btn--sm">Salir 🚪</a>
@@ -95,103 +345,118 @@
     {% set esta_full = reserva.saldo_pagado or (reserva.pagado and saldo_pendiente <= 0) %}
     {% if esta_full %}
       {% set pct = 100 %}
+      {% set pagado_hasta = precio_total %}
     {% elif reserva.pagado and precio_total > 0 %}
       {% set pct = ((deposito_val / precio_total * 100) | round | int) %}
+      {% set pagado_hasta = deposito_val %}
     {% elif reserva.pagado %}
       {% set pct = 30 %}
+      {% set pagado_hasta = deposito_val %}
     {% else %}
       {% set pct = 0 %}
+      {% set pagado_hasta = 0 %}
     {% endif %}
 
-    <li class="ik-item">
-      <div class="ik-item__info" style="flex: 1; min-width: 0;">
-        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-          <span class="ik-item__name">{{ reserva.nombre }}</span>
-          {% if esta_full %}
-            <span class="ik-badge" style="background: rgba(45, 106, 79, 0.25); color: #95d5b2; border: 1px solid #2d6a4f; font-weight: 700;">✅ Pagado 100%</span>
-          {% elif reserva.pagado %}
-            <span class="ik-badge" style="background: rgba(255, 183, 3, 0.15); color: #ffb703; border: 1px solid rgba(255, 183, 3, 0.4); font-weight: 700;">💸 Depósito pagado</span>
-          {% else %}
-            <span class="ik-badge" style="background: rgba(230, 57, 70, 0.2); color: #ff8fa3; border: 1px solid rgba(230, 57, 70, 0.4); font-weight: 700;">⏳ Pendiente</span>
-          {% endif %}
+    <li class="ik-item ik-item--booking">
+      <!-- HEADER -->
+      <div class="booking-header">
+        <div>
+          <div class="booking-name">
+            {{ reserva.nombre }}
+            <span class="booking-id">#{{ reserva.id }}</span>
+          </div>
+          <p class="booking-idea">{{ reserva.idea }}</p>
         </div>
-
-        <span class="ik-item__detail">{{ reserva.idea }}</span>
-
-        <span class="ik-item__meta">
-          📅 {{ reserva.fecha }} · 🕒 {{ reserva.hora }}
-          {% if reserva.telefono %} · 📱 {{ reserva.telefono }}{% endif %}
-        </span>
-
-        <!-- MONTO + BARRA DE PROGRESO -->
-        <div style="margin-top: 0.6rem;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.85rem;">
-            <span>
-              <strong style="color: var(--text-main);">💰 Total: ${{ "{:,.0f}".format(precio_total) }}</strong>
-              · <span style="color: var(--gold);">💵 Depósito: ${{ "{:,.0f}".format(deposito_val) }}</span>
-              {% if saldo_pendiente > 0 %}
-                · <span style="color: #ff8fa3;">⏳ Saldo: ${{ "{:,.0f}".format(saldo_pendiente) }}</span>
-              {% endif %}
-            </span>
-            <span style="color: var(--text-muted); font-weight: 600;">{{ pct }}%</span>
-          </div>
-          <div style="height: 6px; background: rgba(255, 255, 255, 0.06); border-radius: 999px; overflow: hidden; margin-top: 0.35rem;">
-            <div style="height: 100%; width: {{ pct }}%; background: linear-gradient(90deg, #2d6a4f, #95d5b2); transition: width 0.4s ease;"></div>
-          </div>
+        <div>
+          {% if esta_full %}
+            <span class="status-badge status-badge--paid">✅ Pagado 100%</span>
+          {% elif reserva.pagado %}
+            <span class="status-badge status-badge--partial">💸 Depósito pagado</span>
+          {% else %}
+            <span class="status-badge status-badge--pending">⏳ Pendiente</span>
+          {% endif %}
         </div>
       </div>
 
-      <div class="ik-item__actions" style="flex-wrap: wrap; justify-content: flex-end;">
-        <span class="ik-badge ik-badge--id">ID: {{ reserva.id }}</span>
+      <!-- META -->
+      <div class="booking-meta">
+        <span>📅 {{ reserva.fecha }}</span>
+        <span>🕒 {{ reserva.hora }}</span>
+        {% if reserva.telefono %}<span>📱 {{ reserva.telefono }}</span>{% endif %}
+        {% if reserva.email %}<span>✉️ {{ reserva.email }}</span>{% endif %}
+      </div>
 
+      <!-- PAYMENT SUMMARY -->
+      <div class="booking-payment">
+        <div class="payment-cell payment-cell--total">
+          <div class="payment-cell__label">Total</div>
+          <div class="payment-cell__value">${{ "{:,.0f}".format(precio_total) }}</div>
+        </div>
+        <div class="payment-cell payment-cell--deposit">
+          <div class="payment-cell__label">Depósito</div>
+          <div class="payment-cell__value">${{ "{:,.0f}".format(deposito_val) }}</div>
+        </div>
+        {% if saldo_pendiente > 0 %}
+        <div class="payment-cell payment-cell--balance">
+          <div class="payment-cell__label">Saldo</div>
+          <div class="payment-cell__value">${{ "{:,.0f}".format(saldo_pendiente) }}</div>
+        </div>
+        {% endif %}
+        {% if pagado_hasta > 0 %}
+        <div class="payment-cell payment-cell--paid">
+          <div class="payment-cell__label">Pagado</div>
+          <div class="payment-cell__value">${{ "{:,.0f}".format(pagado_hasta) }}</div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- PROGRESS BAR -->
+      <div class="booking-progress">
+        <div class="booking-progress__track">
+          <div class="booking-progress__fill" style="width: {{ pct }}%;"></div>
+        </div>
+        <div class="booking-progress__label">
+          <span>Progreso de pago</span>
+          <strong>{{ pct }}%</strong>
+        </div>
+      </div>
+
+      <!-- ACTIONS -->
+      <div class="booking-actions">
         {% if esta_full %}
           {# Pagado 100% — no mostrar botones de cobro #}
-
         {% elif reserva.pagado %}
           {% if link_whatsapp_saldo is defined and saldo_pendiente > 0 %}
-            <a href="{{ link_whatsapp_saldo(reserva, config) }}" target="_blank"
-               class="ik-btn ik-btn--sm"
-               style="background: #ffb703; color: #000; font-weight: 700; border: none; box-shadow: none;">
-               💰 Cobrar Saldo (${{ "{:,.0f}".format(saldo_pendiente) }})
+            <a href="{{ link_whatsapp_saldo(reserva, config) }}" target="_blank" class="pay-btn pay-btn--balance">
+              💰 Cobrar Saldo (${{ "{:,.0f}".format(saldo_pendiente) }})
             </a>
           {% endif %}
-
         {% else %}
           {% if link_whatsapp_pago is defined and deposito_val > 0 %}
-            <a href="{{ link_whatsapp_pago(reserva, config) }}" target="_blank"
-               class="ik-btn ik-btn--sm"
-               style="background: #25D366; color: #fff; font-weight: 600; border: none; box-shadow: none;">
-               💳 Cobrar Depósito (${{ "{:,.0f}".format(deposito_val) }})
+            <a href="{{ link_whatsapp_pago(reserva, config) }}" target="_blank" class="pay-btn pay-btn--deposit">
+              💳 Cobrar Depósito (${{ "{:,.0f}".format(deposito_val) }})
             </a>
           {% endif %}
-
           {% if link_whatsapp_total is defined and precio_total > 0 %}
-            <a href="{{ link_whatsapp_total(reserva, config) }}" target="_blank"
-               class="ik-btn ik-btn--sm"
-               style="background: #0d6efd; color: #fff; font-weight: 600; border: none; box-shadow: none;">
-               💰 Cobrar 100% (${{ "{:,.0f}".format(precio_total) }})
+            <a href="{{ link_whatsapp_total(reserva, config) }}" target="_blank" class="pay-btn pay-btn--total">
+              💰 Cobrar 100% (${{ "{:,.0f}".format(precio_total) }})
             </a>
           {% endif %}
-
-          <form method="POST" action="{{ url_for('panel.pagar_deposito', id=reserva.id) }}" class="form-inline">
+          <form method="POST" action="{{ url_for('panel.pagar_deposito', id=reserva.id) }}" style="display: inline;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm" style="border-color: #ffd700; color: #ffd700;" title="Marcar depósito pagado (efectivo)">💵 Manual</button>
+            <button type="submit" class="pay-btn pay-btn--manual" title="Marcar depósito pagado manualmente">💵 Manual</button>
           </form>
         {% endif %}
 
-        <div style="display: flex; gap: 4px; margin-left: auto; align-items: center;">
-          <a href="{{ url_for('panel.editar', id=reserva.id) }}" class="ik-btn ik-btn--ghost ik-btn--sm" title="Editar">✏️</a>
-
-          <form method="POST" action="{{ url_for('panel.completar', id=reserva.id) }}" class="form-inline"
-                onsubmit='return confirm({{ ("¿Marcar como COMPLETADA la cita de " ~ reserva.nombre ~ "?") | tojson }});'>
+        <div style="margin-left: auto; display: flex; gap: 4px;">
+          <a href="{{ url_for('panel.editar', id=reserva.id) }}" class="icon-btn icon-btn--edit" title="Editar">✏️</a>
+          <form method="POST" action="{{ url_for('panel.completar', id=reserva.id) }}" style="display: inline;" onsubmit='return confirm({{ ("¿Marcar como COMPLETADA la cita de " ~ reserva.nombre ~ "?") | tojson }});'>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="ik-btn ik-btn--success ik-btn--sm" title="Completar cita">✅</button>
+            <button type="submit" class="icon-btn icon-btn--complete" title="Completar">✅</button>
           </form>
-
-          <form method="POST" action="{{ url_for('panel.borrar', id=reserva.id) }}" class="form-inline"
-                onsubmit='return confirm({{ ("¿Borrar definitivamente a " ~ reserva.nombre ~ "?") | tojson }});'>
+          <form method="POST" action="{{ url_for('panel.borrar', id=reserva.id) }}" style="display: inline;" onsubmit='return confirm({{ ("¿Borrar definitivamente a " ~ reserva.nombre ~ "?") | tojson }});'>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Borrar">🗑️</button>
+            <button type="submit" class="icon-btn icon-btn--delete" title="Borrar">🗑️</button>
           </form>
         </div>
       </div>

@@ -7,6 +7,7 @@ EXTENSIONES_PERMITIDAS = {"png", "jpg", "jpeg", "webp"}
 
 
 def configurar_cloudinary(app=None) -> None:
+    """Configura Cloudinary desde app.config o variables de entorno."""
     cfg = app.config if app else os.environ
     cloudinary.config(
         cloud_name=cfg.get("CLOUDINARY_CLOUD_NAME") or os.environ.get("CLOUDINARY_CLOUD_NAME"),
@@ -17,6 +18,7 @@ def configurar_cloudinary(app=None) -> None:
 
 
 def extension_valida(nombre_archivo: str | None) -> bool:
+    """Valida que el archivo tenga una extensión permitida."""
     if not nombre_archivo or "." not in nombre_archivo:
         return False
     ext = nombre_archivo.rsplit(".", 1)[1].lower()
@@ -24,6 +26,7 @@ def extension_valida(nombre_archivo: str | None) -> bool:
 
 
 def subir_imagen_flash(archivo) -> str:
+    """Sube una imagen a Cloudinary y retorna la URL segura."""
     if not extension_valida(getattr(archivo, "filename", "")):
         raise ValueError("Formato no permitido. Usa PNG, JPG, JPEG o WEBP.")
     resultado = cloudinary.uploader.upload(archivo)
