@@ -89,57 +89,107 @@
   {% if lista_reservas %}
   <ul class="ik-list">
     {% for reserva in lista_reservas %}
-    {% set saldo_pendiente = (reserva.precio or 0) - (reserva.deposito or 0) %}
+    {% set precio_total = reserva.precio or 0 %}
+    {% set deposito_val = reserva.deposito or 0 %}
+    {% set saldo_pendiente = precio_total - deposito_val %}
+    {% set esta_full = reserva.saldo_pagado or (reserva.pagado and saldo_pendiente <= 0) %}
+    {% if esta_full %}
+      {% set pct = 100 %}
+    {% elif reserva.pagado and precio_total > 0 %}
+      {% set pct = ((deposito_val / precio_total * 100) | round | int) %}
+    {% elif reserva.pagado %}
+      {% set pct = 30 %}
+    {% else %}
+      {% set pct = 0 %}
+    {% endif %}
+
     <li class="ik-item">
-      <div class="ik-item__info">
-        <span class="ik-item__name">{{ reserva.nombre }}</span>
-        <span class="ik-item__detail">{{ reserva.idea }}</span>
-        <span class="ik-item__meta">
-          📅 {{ reserva.fecha }} &nbsp;🕒 {{ reserva.hora }}
-          {% if reserva.telefono %}&nbsp;·&nbsp; 📱 {{ reserva.telefono }}{% endif %}
-          <br>
-          <strong>💰 Total: ${{ "{:,.0f}".format(reserva.precio or 0) }}</strong> &nbsp;·&nbsp;
-          <span style="color: var(--gold);">💵 Depósito: ${{ "{:,.0f}".format(reserva.deposito or 0) }}</span>
-          {% if saldo_pendiente > 0 %}
-          &nbsp;·&nbsp;
-          <span style="color: #ff8fa3;">⏳ Saldo: ${{ "{:,.0f}".format(saldo_pendiente) }}</span>
+      <div class="ik-item__info" style="flex: 1; min-width: 0;">
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <span class="ik-item__name">{{ reserva.nombre }}</span>
+          {% if esta_full %}
+            <span class="ik-badge" style="background: rgba(45, 106, 79, 0.25); color: #95d5b2; border: 1px solid #2d6a4f; font-weight: 700;">✅ Pagado 100%</span>
+          {% elif reserva.pagado %}
+            <span class="ik-badge" style="background: rgba(255, 183, 3, 0.15); color: #ffb703; border: 1px solid rgba(255, 183, 3, 0.4); font-weight: 700;">💸 Depósito pagado</span>
+          {% else %}
+            <span class="ik-badge" style="background: rgba(230, 57, 70, 0.2); color: #ff8fa3; border: 1px solid rgba(230, 57, 70, 0.4); font-weight: 700;">⏳ Pendiente</span>
           {% endif %}
+        </div>
+
+        <span class="ik-item__detail">{{ reserva.idea }}</span>
+
+        <span class="ik-item__meta">
+          📅 {{ reserva.fecha }} · 🕒 {{ reserva.hora }}
+          {% if reserva.telefono %} · 📱 {{ reserva.telefono }}{% endif %}
         </span>
+
+        <!-- MONTO + BARRA DE PROGRESO -->
+        <div style="margin-top: 0.6rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.85rem;">
+            <span>
+              <strong style="color: var(--text-main);">💰 Total: ${{ "{:,.0f}".format(precio_total) }}</strong>
+              · <span style="color: var(--gold);">💵 Depósito: ${{ "{:,.0f}".format(deposito_val) }}</span>
+              {% if saldo_pendiente > 0 %}
+                · <span style="color: #ff8fa3;">⏳ Saldo: ${{ "{:,.0f}".format(saldo_pendiente) }}</span>
+              {% endif %}
+            </span>
+            <span style="color: var(--text-muted); font-weight: 600;">{{ pct }}%</span>
+          </div>
+          <div style="height: 6px; background: rgba(255, 255, 255, 0.06); border-radius: 999px; overflow: hidden; margin-top: 0.35rem;">
+            <div style="height: 100%; width: {{ pct }}%; background: linear-gradient(90deg, #2d6a4f, #95d5b2); transition: width 0.4s ease;"></div>
+          </div>
+        </div>
       </div>
-      <div class="ik-item__actions">
+
+      <div class="ik-item__actions" style="flex-wrap: wrap; justify-content: flex-end;">
         <span class="ik-badge ik-badge--id">ID: {{ reserva.id }}</span>
 
-        {% if reserva.saldo_pagado %}
-          <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">✅ Pagado 100%</span>
+        {% if esta_full %}
+          {# Pagado 100% — no mostrar botones de cobro #}
+
         {% elif reserva.pagado %}
-          <span class="badge" style="background: rgba(45, 106, 79, 0.2); color: #95d5b2; border: 1px solid #2d6a4f;">💸 Depósito pagado</span>
-          {% if saldo_pendiente > 0 %}
+          {% if link_whatsapp_saldo is defined and saldo_pendiente > 0 %}
             <a href="{{ link_whatsapp_saldo(reserva, config) }}" target="_blank"
-               class="btn btn--primary"
-               style="background: #ffb703; color: #000; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none; font-weight: 700;">
+               class="ik-btn ik-btn--sm"
+               style="background: #ffb703; color: #000; font-weight: 700; border: none; box-shadow: none;">
                💰 Cobrar Saldo (${{ "{:,.0f}".format(saldo_pendiente) }})
             </a>
           {% endif %}
+
         {% else %}
-          <a href="{{ link_whatsapp_pago(reserva, config) }}" target="_blank" class="btn btn--primary" style="background: #25D366; padding: 0.4rem 1rem; font-size: 0.85rem; box-shadow: none;">
-            💳 Enviar Link Pago
-          </a>
+          {% if link_whatsapp_pago is defined and deposito_val > 0 %}
+            <a href="{{ link_whatsapp_pago(reserva, config) }}" target="_blank"
+               class="ik-btn ik-btn--sm"
+               style="background: #25D366; color: #fff; font-weight: 600; border: none; box-shadow: none;">
+               💳 Cobrar Depósito (${{ "{:,.0f}".format(deposito_val) }})
+            </a>
+          {% endif %}
+
+          {% if link_whatsapp_total is defined and precio_total > 0 %}
+            <a href="{{ link_whatsapp_total(reserva, config) }}" target="_blank"
+               class="ik-btn ik-btn--sm"
+               style="background: #0d6efd; color: #fff; font-weight: 600; border: none; box-shadow: none;">
+               💰 Cobrar 100% (${{ "{:,.0f}".format(precio_total) }})
+            </a>
+          {% endif %}
 
           <form method="POST" action="{{ url_for('panel.pagar_deposito', id=reserva.id) }}" class="form-inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn--ghost" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-color: #ffd700; color: #ffd700;" title="Marcar como pagado manualmente">💵 Manual</button>
+            <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm" style="border-color: #ffd700; color: #ffd700;" title="Marcar depósito pagado (efectivo)">💵 Manual</button>
           </form>
         {% endif %}
 
         <div style="display: flex; gap: 4px; margin-left: auto; align-items: center;">
           <a href="{{ url_for('panel.editar', id=reserva.id) }}" class="ik-btn ik-btn--ghost ik-btn--sm" title="Editar">✏️</a>
 
-          <form method="POST" action="{{ url_for('panel.completar', id=reserva.id) }}" class="form-inline">
+          <form method="POST" action="{{ url_for('panel.completar', id=reserva.id) }}" class="form-inline"
+                onsubmit='return confirm({{ ("¿Marcar como COMPLETADA la cita de " ~ reserva.nombre ~ "?") | tojson }});'>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="ik-btn ik-btn--success ik-btn--sm" title="Completar">✅</button>
+            <button type="submit" class="ik-btn ik-btn--success ik-btn--sm" title="Completar cita">✅</button>
           </form>
 
-          <form method="POST" action="{{ url_for('panel.borrar', id=reserva.id) }}" class="form-inline" onsubmit='return confirm({{ ("¿Borrar a " ~ reserva.nombre ~ "?") | tojson }});'>
+          <form method="POST" action="{{ url_for('panel.borrar', id=reserva.id) }}" class="form-inline"
+                onsubmit='return confirm({{ ("¿Borrar definitivamente a " ~ reserva.nombre ~ "?") | tojson }});'>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" title="Borrar">🗑️</button>
           </form>
@@ -183,7 +233,8 @@
     <div class="ik-card" style="padding: 0.75rem; text-align: center;">
       <img src="{{ flash_item.imagen }}" alt="{{ flash_item.titulo }}" style="width: 100%; height: 110px; object-fit: cover; border-radius: 10px; margin-bottom: 0.5rem;">
       <p style="color: var(--text-main); font-size: 0.85rem; margin-bottom: 0.5rem; font-weight: 500;">{{ flash_item.titulo }}</p>
-      <form method="POST" action="{{ url_for('panel.borrar_flash', id=flash_item.id) }}" class="form-inline" style="width: 100%;" onsubmit='return confirm({{ ("¿Eliminar el flash " ~ flash_item.titulo ~ "?") | tojson }});'>
+      <form method="POST" action="{{ url_for('panel.borrar_flash', id=flash_item.id) }}" class="form-inline" style="width: 100%;"
+            onsubmit='return confirm({{ ("¿Eliminar el flash " ~ flash_item.titulo ~ "?") | tojson }});'>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--danger" style="width: 100%; font-size: 0.8rem;">🗑️ Borrar</button>
       </form>
