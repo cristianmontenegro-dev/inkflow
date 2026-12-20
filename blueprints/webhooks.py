@@ -39,10 +39,8 @@ def _calcular_checksum_wompi(data: dict, secret: str) -> str:
     for prop in propiedades:
         val = _extraer_valor_anidado(data_root, prop)
         if val == "":
-            # Fallback 1: buscar dentro de data.transaction
             val = _extraer_valor_anidado(data_root.get("transaction", {}) or {}, prop)
         if val == "":
-            # Fallback 2: buscar en el payload completo
             val = _extraer_valor_anidado(data, prop)
         valores.append(str(val))
 
@@ -76,7 +74,6 @@ def _validar_firma_wompi(data: dict, raw_payload: str, secret: str) -> bool:
     if checksum_header and esperado and hmac.compare_digest(esperado, checksum_header):
         return True
 
-    # Fallback: header con timestamp + raw + secret (algunos entornos de Wompi)
     if checksum_header:
         timestamp_header = request.headers.get("X-Event-Timestamp", "")
         concatenado = f"{timestamp_header}{raw_payload}{secret}"
@@ -126,7 +123,31 @@ def wompi_webhook():
             if transaction.get("status") == "APPROVED":
                 reference = str(transaction.get("reference") or "")
 
-                if reference.startswith("saldo_reserva_"):
+                # 1) Pago total (100%) — viene de "total_reserva_ID"
+                if reference.startswith("total_reserva_"):
+                    try:
+                        reserva_id = int(reference.replace("total_reserva_", "", 1))
+                    except ValueError:
+                        return jsonify({"status": "invalid_reference"}), 400
+
+                    reserva = db.session.get(Reserva, reserva_id)
+                    if reserva:
+                        changed = False
+                        if not reserva.pagado:
+                            reserva.pagado = True
+                            changed = True
+                        if not reserva.saldo_pagado:
+                            reserva.saldo_pagado = True
+                            changed = True
+                        if changed:
+                            db.session.commit()
+                            logger.info(
+                                "Reserva %s pagada 100%% vía webhook Wompi (total).",
+                                reserva_id,
+                            )
+
+                # 2) Saldo restante (70%) — viene de "saldo_reserva_ID"
+                elif reference.startswith("saldo_reserva_"):
                     try:
                         reserva_id = int(reference.replace("saldo_reserva_", "", 1))
                     except ValueError:
@@ -141,6 +162,7 @@ def wompi_webhook():
                             reserva_id,
                         )
 
+                # 3) Depósito (30%) — viene de "reserva_ID"
                 elif reference.startswith("reserva_"):
                     try:
                         reserva_id = int(reference.split("_", 1)[1])

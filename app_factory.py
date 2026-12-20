@@ -12,7 +12,8 @@ from services import (
     configurar_cloudinary,
     limpiar_telefono_wa,
     link_whatsapp_pago,
-    link_whatsapp_saldo,   # <-- NUEVO
+    link_whatsapp_saldo,
+    link_whatsapp_total,   # <-- NUEVO: cobro 100%
     mensaje_cobro_wa,
     tiene_metodo_pago,
 )
@@ -73,7 +74,8 @@ def create_app(config_name: str | None = None) -> Flask:
             tiene_metodo_pago=tiene_metodo_pago,
             mensaje_cobro_wa=mensaje_cobro_wa,
             link_whatsapp_pago=link_whatsapp_pago,
-            link_whatsapp_saldo=link_whatsapp_saldo,   # <-- NUEVO
+            link_whatsapp_saldo=link_whatsapp_saldo,
+            link_whatsapp_total=link_whatsapp_total,   
             limpiar_telefono_wa=limpiar_telefono_wa,
             wompi_public_key=os.environ.get("WOMPI_PUBLIC_KEY", ""),
         )
