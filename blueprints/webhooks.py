@@ -32,17 +32,32 @@ def _calcular_checksum_wompi(data: dict, secret: str) -> str:
         return ""
 
     data_root = data.get("data", {}) or {}
-    transaction_root = data_root.get("transaction", {}) if isinstance(data_root, dict) else {}
+    if not isinstance(data_root, dict):
+        data_root = {}
 
     valores = []
     for prop in propiedades:
         val = _extraer_valor_anidado(data_root, prop)
         if val == "":
-            val = _extraer_valor_anidado(transaction_root, prop)
+            # Fallback 1: buscar dentro de data.transaction
+            val = _extraer_valor_anidado(data_root.get("transaction", {}) or {}, prop)
+        if val == "":
+            # Fallback 2: buscar en el payload completo
+            val = _extraer_valor_anidado(data, prop)
         valores.append(str(val))
 
     timestamp = str(data.get("timestamp", ""))
     concatenado = "".join(valores) + timestamp + secret
+
+    logger.info(
+        "DEBUG Wompi: props=%s valores=%s timestamp=%s secret_prefix=%s cadena_preview=%s",
+        propiedades,
+        valores,
+        timestamp,
+        secret[:12],
+        concatenado[:120],
+    )
+
     return hashlib.sha256(concatenado.encode("utf-8")).hexdigest()
 
 
@@ -61,6 +76,7 @@ def _validar_firma_wompi(data: dict, raw_payload: str, secret: str) -> bool:
     if checksum_header and esperado and hmac.compare_digest(esperado, checksum_header):
         return True
 
+    # Fallback: header con timestamp + raw + secret (algunos entornos de Wompi)
     if checksum_header:
         timestamp_header = request.headers.get("X-Event-Timestamp", "")
         concatenado = f"{timestamp_header}{raw_payload}{secret}"
@@ -69,9 +85,10 @@ def _validar_firma_wompi(data: dict, raw_payload: str, secret: str) -> bool:
             return True
 
     logger.warning(
-        "Firma Wompi inválida. Header=%s Body=%s Esperado=%s HeaderVal=%s BodyVal=%s",
-        bool(checksum_header), bool(checksum_body), esperado[:12],
-        checksum_header[:12], checksum_body[:12],
+        "Firma Wompi inválida. Esperado=%s HeaderVal=%s BodyVal=%s",
+        esperado[:16],
+        checksum_header[:16],
+        checksum_body[:16],
     )
     return False
 
@@ -85,8 +102,14 @@ def wompi_webhook():
         data = request.get_json(silent=True) or {}
 
         checksum_header = (request.headers.get("X-Event-Checksum") or "").strip()
-        tiene_signature_body = isinstance(data.get("signature"), dict) and bool(data["signature"].get("checksum"))
-        es_produccion = not current_app.config.get("TESTING") and os.environ.get("FLASK_ENV") == "production"
+        tiene_signature_body = (
+            isinstance(data.get("signature"), dict)
+            and bool(data["signature"].get("checksum"))
+        )
+        es_produccion = (
+            not current_app.config.get("TESTING")
+            and os.environ.get("FLASK_ENV") == "production"
+        )
 
         if secret:
             if checksum_header or tiene_signature_body:
