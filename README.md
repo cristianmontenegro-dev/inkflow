@@ -35,7 +35,7 @@ InkFlow es una aplicación web modular construida con Flask (**Application Facto
 ### Landing pública y galería de flashes
 <img src="./home.png" alt="Landing pública de InkFlow" width="850">
 
-### Landing pública y galería de flashes
+### Login
 <img src="./admin.png" alt="Landing pública de InkFlow" width="850">
 
 ### Panel de administrador
