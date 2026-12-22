@@ -9,14 +9,14 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-SQLAlchemy-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Cloudinary](https://img.shields.io/badge/Cloudinary-Media_CDN-3448C5?style=for-the-badge&logo=cloudinary&logoColor=white)
 
-![Pantalla de inicio de InkFlow](./home.png)
+<img src="./home.png" alt="Pantalla de inicio de InkFlow" width="850">
 
 ## ¿Qué es InkFlow?
 
 InkFlow es una aplicación web modular construida con Flask (**Application Factory + Blueprints**) para resolver el caos de gestionar citas por Instagram DMs. Permite mostrar flashes en la nube, agendar citas sin solapamientos, cobrar depósitos vía **Wompi (con firma de integridad SHA-256 y Webhook automático)**, **Nequi**, **Daviplata** y **WhatsApp**, y administrar el negocio desde un panel protegido.
 
 > **Demo pública:** https://inkflow-fpcn.onrender.com  
-> Está desplegada en el plan gratuito de Render, así que puede tardar hasta 1 minuto en despertar tras inactividad. El endpoint `/health` confirma el estado de la app y la base de datos.
+> Desplegada en el plan gratuito de Render: puede tardar hasta 1 minuto en despertar tras inactividad. El endpoint `/health` confirma el estado de la app y la base de datos.
 
 ## Características principales (v2.0)
 
@@ -26,9 +26,27 @@ InkFlow es una aplicación web modular construida con Flask (**Application Facto
 - **Galería de flash interactiva:** subida de imágenes a **Cloudinary** con vista ampliada *Lightbox* y pre-llenado de diseño en el formulario.
 - **Sistema de reservas inteligente:** cálculo automático del 30% de depósito, bloqueo de fechas pasadas y prevención de horarios duplicados.
 - **Alertas por Telegram:** notificación instantánea al chat del tatuador cuando entra una reserva nueva.
-- **Panel de administrador:** búsqueda avanzada, filtro por fecha, botones `POST` seguros con CSRF, **Chart.js 4.4.1** para ingresos en COP, historial y exportación a **CSV (UTF-8 BOM)** y `.txt`.
+- **Panel de administrador:** métricas en tiempo real, búsqueda avanzada, filtro por fecha, botones `POST` seguros con CSRF, **Chart.js 4.4.1** para ingresos en COP, historial y exportación a **CSV (UTF-8 BOM)** y `.txt`.
 - **Portal de cliente (`/mi-perfil`):** verificación dual (correo + WhatsApp), teléfono enmascarado (`•••• 1966`), límite de 5 intentos y barra de progreso de lealtad.
 - **Manejo de errores con marca:** páginas personalizadas para `403`, `404`, `405` y `500`, y notificaciones unificadas con `_flash.html`.
+
+## Capturas de pantalla
+
+### Landing pública y galería de flashes
+<img src="./home.png" alt="Landing pública de InkFlow" width="850">
+
+### Panel de administrador
+<img src="./admin.png" alt="Panel de administrador de InkFlow" width="850">
+
+El panel administrativo (protegido en `/login`) incluye:
+
+- **Resumen del negocio:** citas pendientes, tatuajes completados, ingresos totales en COP y lista VIP.
+- **Historial de ingresos:** gráfica interactiva con Chart.js.
+- **Búsqueda y filtro por fecha** de citas.
+- **Gestión de cada cita:** diseño elegido, fecha/hora, datos de contacto, desglose de **Total / Depósito (30%) / Saldo / Pagado**, barra de progreso y acciones seguras por `POST` (editar, completar, eliminar).
+- **Exportación** de datos a Excel (`.csv` UTF-8 BOM) y `.txt`.
+- **Gestión de flashes:** subida de nuevos diseños a Cloudinary y eliminación desde la galería.
+- **Modo oscuro** y cierre de sesión seguro.
 
 ## Cómo funciona
 
@@ -41,20 +59,13 @@ InkFlow es una aplicación web modular construida con Flask (**Application Facto
 
 ### Flujo del administrador
 1. Entra a `/login` con credenciales privadas.
-2. Ve reservas, filtra por fecha y busca por cliente.
-3. Cambia estados, marca depósitos y exporta a CSV/TXT.
-4. Ve ingresos en COP con Chart.js.
-5. Recibe alertas por Telegram cuando entra una reserva nueva.
+2. Consulta el resumen de citas e ingresos en el panel.
+3. Busca o filtra reservas por fecha.
+4. Gestiona pagos, estados y elimina registros mediante formularios `POST` con CSRF.
+5. Sube nuevos flashes a la galería y exporta el historial a CSV/TXT.
+6. Recibe alertas por Telegram cuando entra una reserva nueva.
 
 El panel está protegido: `/admin` redirige a `/login` si no hay sesión activa. **No se comparten credenciales de administrador**; el acceso de demostración es bajo solicitud.
-
-## Capturas
-
-| Inicio | Panel de administrador |
-|---|---|
-| ![Home](./home.png) | ![Admin](./admin.png) |
-
-> Las capturas corresponden a la demo pública. Si el servicio está dormido, la primera carga puede tardar hasta 1 minuto.
 
 ## Stack tecnológico
 
@@ -67,9 +78,7 @@ El panel está protegido: `/admin` redirige a `/login` si no hay sesión activa.
 
 ## Mi rol en el proyecto
 
-Proyecto personal desarrollado por **Cristian David Montenegro Rojas**. [COMPLETAR: define tus requisitos, armé la arquitectura con Flask, integré Wompi, Cloudinary y Telegram, configuré el despliegue en Render y probé los flujos de reserva y pago. Para la implementación y documentación me apoyé en herramientas de IA, revisando y ajustando el código.]
-
-> Si prefieres no mencionar IA en el README, usa: “Desarrollé el proyecto de forma personal, incluyendo backend, frontend, integraciones y despliegue.” Pero debe ser defendible en entrevista.
+Proyecto personal desarrollado por **Cristian David Montenegro Rojas** (**Desarrollo full stack con apoyo de IA**). Definí los requisitos, armé la arquitectura con Flask, integré Wompi, Cloudinary y Telegram, configuré el despliegue en Render y probé los flujos de reserva y pago. Para la implementación y documentación me apoyé en herramientas de IA, revisando y ajustando el código.
 
 ## Seguridad implementada
 
