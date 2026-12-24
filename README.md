@@ -37,7 +37,7 @@ InkFlow es una aplicación web modular construida con Flask (**Application Facto
 <img src="./admin.png" alt="Pantalla de login de InkFlow" width="850">
 
 ### Panel de administrador
-<img src="./admin.png" alt="Panel de administrador de InkFlow" width="850">
+<img src="https://github.com/user-attachments/assets/09d613d0-6d43-4042-85bf-44d3e937794b" alt="Panel de administrador de InkFlow" width="850">
 
 El panel administrativo (protegido en `/login`) incluye:
 
@@ -95,7 +95,6 @@ inkflow/
 ├── docs/BACKUPS.md            # Procedimiento de respaldo y restauración
 ├── Dockerfile                 # Imagen Python 3.11-slim + Flask db upgrade + Gunicorn
 ├── docker-compose.yml         # Entorno local con PostgreSQL 16
-<<<<<<< HEAD
 └── .github/workflows/ci.yml   # CI: Ruff (sintaxis/bugs) + Pytest en Python 3.11
 ```
 
@@ -240,6 +239,3 @@ Soy Cristian Montenegro, estudiante de desarrollo de software y autor del proyec
 - **Detección y corrección de fuga en logs**: Se identificó y eliminó un log de depuración en `blueprints/webhooks.py` que exponía prefijos de `WOMPI_EVENT_SECRET` y la cadena concatenada usada para firmar, además de prefijos de checksums en advertencias.
 - **Endurecimiento de webhooks y pagos**: Se validaron tipos y campos requeridos en `_calcular_checksum_wompi`, comparación en tiempo constante con `hmac.compare_digest`, rechazo de referencias no positivas/malformadas (`400`) y no-op idempotente para reintentos de depósito, saldo y pago total.
 - **Auditoría de arranque y seguridad de formularios**: Se corrigieron `models/__init__.py` (contenía una importación incompleta con `SyntaxError`) y `services/__init__.py` (sobrescrito con el contenido del paquete de modelos), se añadió mitigación de fijación de sesión y límite de intentos en `/login`, validación de URLs `http/https` para enlaces de pago y tests automatizados que verifican que ningún secreto aparezca en logs.
-=======
-└── .github/workflows/ci.yml   # CI: Ruff (sintaxis/bugs) + Pytest en Python 3.11
->>>>>>> ea1a1b6e873bc6d3d6e7f799f519e484a9b3c6d2
