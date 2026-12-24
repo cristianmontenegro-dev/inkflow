@@ -19,8 +19,11 @@ from scripts.restore_db import restaurar_backup_json
 from services.pagos import (
     generar_firma_integridad,
     generar_url_wompi,
+    generar_url_wompi_saldo,
+    generar_url_wompi_total,
     link_whatsapp_pago,
 )
+from blueprints.webhooks import _calcular_checksum_wompi
 
 
 @pytest.fixture
@@ -359,4 +362,174 @@ def test_csrf_enforced_when_enabled_and_webhook_exempt(tmp_path, monkeypatch):
     with app.app_context():
         db.session.remove()
         db.engine.dispose()
+
+
+def test_wompi_checksum_algorithm_types_and_no_secret_leak(client, monkeypatch, caplog):
+    secreto_prueba = "evt_super_secreto_no_loguear_98765"
+    monkeypatch.setenv("WOMPI_EVENT_SECRET", secreto_prueba)
+    caplog.set_level("DEBUG", logger="inkflow.webhooks")
+
+    # Tipos inválidos devuelven cadena vacía
+    assert _calcular_checksum_wompi({}, secreto_prueba) == ""
+    assert _calcular_checksum_wompi({"signature": "mal"}, secreto_prueba) == ""
+    assert _calcular_checksum_wompi({"signature": {"properties": []}}, secreto_prueba) == ""
+    assert _calcular_checksum_wompi({"signature": {"properties": [123]}, "data": {}, "timestamp": 1}, secreto_prueba) == ""
+    assert _calcular_checksum_wompi({"signature": {"properties": ["transaction.id"]}, "data": "mal", "timestamp": 1}, secreto_prueba) == ""
+    assert _calcular_checksum_wompi({"signature": {"properties": ["transaction.inexistente"]}, "data": {"transaction": {}}, "timestamp": 1}, secreto_prueba) == ""
+    assert _calcular_checksum_wompi({"signature": {"properties": ["transaction.id"]}, "data": {"transaction": {"id": "tx1"}}, "timestamp": 1}, "") == ""
+
+    client.post("/reservar", data={
+        "nombre": "Laura", "email": "laura@test.com", "telefono": "3120001122",
+        "idea": "Luna", "precio": "250000", "deposito": "75000",
+        "fecha": "2099-12-27", "hora": "15:00",
+    })
+    with client.application.app_context():
+        reserva_id = Reserva.query.filter_by(email="laura@test.com").first().id
+
+    payload = {
+        "event": "transaction.updated",
+        "data": {
+            "transaction": {
+                "id": "tx_12345",
+                "status": "APPROVED",
+                "amount_in_cents": 7500000,
+                "reference": f"reserva_{reserva_id}",
+            }
+        },
+        "signature": {
+            "properties": [
+                "transaction.id",
+                "transaction.status",
+                "transaction.amount_in_cents",
+            ],
+            "checksum": "",
+        },
+        "timestamp": 1700000123,
+    }
+    esperado = hashlib.sha256(
+        f"tx_12345APPROVED75000001700000123{secreto_prueba}".encode("utf-8")
+    ).hexdigest()
+    assert _calcular_checksum_wompi(payload, secreto_prueba) == esperado
+
+    # Firma inválida en body -> 401 y NUNCA filtra el secreto ni prefijos
+    payload["signature"]["checksum"] = "0" * 64
+    res_bad = client.post("/webhook/wompi", json=payload)
+    assert res_bad.status_code == 401
+    assert secreto_prueba not in caplog.text
+    assert secreto_prueba[:8] not in caplog.text
+    assert "DEBUG Wompi" not in caplog.text
+    assert "tx_12345APPROVED" not in caplog.text
+
+    # Firma válida en body -> 200 y marca pagado
+    payload["signature"]["checksum"] = esperado
+    res_ok = client.post("/webhook/wompi", json=payload)
+    assert res_ok.status_code == 200
+    assert res_ok.get_json() == {"status": "success"}
+    assert secreto_prueba not in caplog.text
+    assert secreto_prueba[:8] not in caplog.text
+    with client.application.app_context():
+        assert db.session.get(Reserva, reserva_id).pagado is True
+
+
+def test_wompi_webhook_idempotency_and_invalid_payloads(client, monkeypatch):
+    monkeypatch.delenv("WOMPI_EVENT_SECRET", raising=False)
+    monkeypatch.setenv("WOMPI_PUBLIC_KEY", "pub_test_12345")
+    monkeypatch.setenv("WOMPI_INTEGRITY_SECRET", "test_integrity_secret")
+
+    # Payload no-dict y referencias inválidas -> 400
+    assert client.post("/webhook/wompi", data="[]", content_type="application/json").status_code == 400
+    assert client.post(
+        "/webhook/wompi",
+        json={"event": "transaction.updated", "data": {"transaction": {"status": "APPROVED", "reference": "reserva_0"}}},
+    ).status_code == 400
+    assert client.post(
+        "/webhook/wompi",
+        json={"event": "transaction.updated", "data": {"transaction": {"status": "APPROVED", "reference": "saldo_reserva_abc"}}},
+    ).status_code == 400
+    assert client.post(
+        "/webhook/wompi",
+        json={"event": "transaction.updated", "data": {"transaction": {"status": "APPROVED", "reference": "total_reserva_-5"}}},
+    ).status_code == 400
+
+    # Crear reserva y probar URLs de saldo/total + idempotencia de depósito, saldo y total
+    client.post("/reservar", data={
+        "nombre": "Diego", "email": "diego@test.com", "telefono": "3112223344",
+        "idea": "Daga", "precio": "300000", "deposito": "90000",
+        "fecha": "2099-12-28", "hora": "16:00",
+    })
+    with client.application.app_context():
+        reserva = Reserva.query.filter_by(email="diego@test.com").first()
+        rid = reserva.id
+        assert "reference=saldo_reserva_" in generar_url_wompi_saldo(reserva)
+        assert "amount-in-cents=21000000" in generar_url_wompi_saldo(reserva)
+        assert "reference=total_reserva_" in generar_url_wompi_total(reserva)
+        assert "amount-in-cents=30000000" in generar_url_wompi_total(reserva)
+
+    # 1) Depósito + reintento idempotente
+    evt_dep = {"event": "transaction.updated", "data": {"transaction": {"status": "APPROVED", "reference": f"reserva_{rid}"}}}
+    r1 = client.post("/webhook/wompi", json=evt_dep)
+    assert r1.status_code == 200 and r1.get_json() == {"status": "success"}
+    with patch.object(db.session, "commit") as mock_commit:
+        r2 = client.post("/webhook/wompi", json=evt_dep)
+        assert r2.status_code == 200 and r2.get_json().get("duplicate") is True
+        assert not mock_commit.called
+
+    # 2) Saldo + reintento idempotente
+    evt_saldo = {"event": "transaction.updated", "data": {"transaction": {"status": "APPROVED", "reference": f"saldo_reserva_{rid}"}}}
+    r3 = client.post("/webhook/wompi", json=evt_saldo)
+    assert r3.status_code == 200 and r3.get_json() == {"status": "success"}
+    with patch.object(db.session, "commit") as mock_commit:
+        r4 = client.post("/webhook/wompi", json=evt_saldo)
+        assert r4.status_code == 200 and r4.get_json().get("duplicate") is True
+        assert not mock_commit.called
+
+    # 3) Total sobre reserva ya pagada 100% -> no-op idempotente
+    evt_total = {"event": "transaction.updated", "data": {"transaction": {"status": "APPROVED", "reference": f"total_reserva_{rid}"}}}
+    with patch.object(db.session, "commit") as mock_commit:
+        r5 = client.post("/webhook/wompi", json=evt_total)
+        assert r5.status_code == 200 and r5.get_json().get("duplicate") is True
+        assert not mock_commit.called
+
+
+def test_auth_rate_limit_and_validations(client):
+    # Validación de correo en reservas y esquema seguro en link de pago
+    bad_email = client.post("/reservar", data={
+        "nombre": "Test", "email": "no-es-correo", "telefono": "3001112233",
+        "idea": "Estrella", "precio": "100000", "deposito": "30000",
+        "fecha": "2099-12-29", "hora": "10:00",
+    }, follow_redirects=True)
+    assert "correo electrónico válido" in bad_email.get_data(as_text=True)
+
+    # Bloqueo temporal después de 5 intentos fallidos de login
+    for _ in range(5):
+        res = client.post("/login", data={"usuario": "admin_test", "contrasena": "mal"}, follow_redirects=True)
+    assert "bloqueado temporalmente" in res.get_data(as_text=True)
+
+    # Aunque ahora envíe la clave correcta, sigue bloqueado
+    res_blocked = client.post(
+        "/login",
+        data={"usuario": "admin_test", "contrasena": "clave_segura_test"},
+        follow_redirects=True,
+    )
+    assert "Demasiados intentos fallidos" in res_blocked.get_data(as_text=True)
+
+
+def test_panel_rejects_unsafe_payment_url_and_exports_saldo(client):
+    client.post("/login", data={"usuario": "admin_test", "contrasena": "clave_segura_test"})
+    bad_link = client.post(
+        "/guardar-link-pago",
+        data={"nequi": "", "link_pago": "javascript:alert(1)"},
+        follow_redirects=True,
+    )
+    assert "URL válida" in bad_link.get_data(as_text=True)
+
+    client.post("/reservar", data={
+        "nombre": "Elena", "email": "elena@test.com", "telefono": "3003334455",
+        "idea": "Mandala", "precio": "200000", "deposito": "60000",
+        "fecha": "2099-12-29", "hora": "14:00",
+    })
+    csv_body = client.get("/exportar-csv").get_data(as_text=True)
+    assert "Saldo Pagado" in csv_body
+    txt_body = client.get("/exportar").get_data(as_text=True)
+    assert "Saldo: Pendiente" in txt_body
 

@@ -426,19 +426,22 @@
         {% if esta_full %}
           {# Pagado 100% — no mostrar botones de cobro #}
         {% elif reserva.pagado %}
-          {% if link_whatsapp_saldo is defined and saldo_pendiente > 0 %}
-            <a href="{{ link_whatsapp_saldo(reserva, config) }}" target="_blank" class="pay-btn pay-btn--balance">
+          {% set wa_saldo = link_whatsapp_saldo(reserva, config) %}
+          {% if wa_saldo and saldo_pendiente > 0 %}
+            <a href="{{ wa_saldo }}" target="_blank" class="pay-btn pay-btn--balance">
               💰 Cobrar Saldo (${{ "{:,.0f}".format(saldo_pendiente) }})
             </a>
           {% endif %}
         {% else %}
-          {% if link_whatsapp_pago is defined and deposito_val > 0 %}
-            <a href="{{ link_whatsapp_pago(reserva, config) }}" target="_blank" class="pay-btn pay-btn--deposit">
+          {% set wa_pago = link_whatsapp_pago(reserva, config) %}
+          {% if wa_pago and deposito_val > 0 and tiene_metodo_pago(config) %}
+            <a href="{{ wa_pago }}" target="_blank" class="pay-btn pay-btn--deposit">
               💳 Cobrar Depósito (${{ "{:,.0f}".format(deposito_val) }})
             </a>
           {% endif %}
-          {% if link_whatsapp_total is defined and precio_total > 0 %}
-            <a href="{{ link_whatsapp_total(reserva, config) }}" target="_blank" class="pay-btn pay-btn--total">
+          {% set wa_total = link_whatsapp_total(reserva, config) %}
+          {% if wa_total and precio_total > 0 %}
+            <a href="{{ wa_total }}" target="_blank" class="pay-btn pay-btn--total">
               💰 Cobrar 100% (${{ "{:,.0f}".format(precio_total) }})
             </a>
           {% endif %}

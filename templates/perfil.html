@@ -59,7 +59,7 @@
             <span class="ik-badge ik-badge--done">COMPLETADA</span>
           {% else %}
             <span class="ik-badge ik-badge--pending">PENDIENTE</span>
-            {% if not reserva.pagado %}
+            {% if not reserva.pagado and not reserva.saldo_pagado %}
               {% if config and config.nequi %}
                 <button type="button" class="ik-btn ik-btn--ghost ik-btn--sm ik-btn--nequi ik-copy-msg" data-msg="{{ config.nequi }}" title="Copiar número Nequi">💜 Copiar Nequi: {{ config.nequi }}</button>
               {% endif %}
@@ -70,7 +70,9 @@
               {% endif %}
             {% endif %}
           {% endif %}
-          {% if reserva.pagado %}
+          {% if reserva.saldo_pagado %}
+            <span class="ik-badge ik-badge--paid">PAGADO 100%</span>
+          {% elif reserva.pagado %}
             <span class="ik-badge ik-badge--paid">ABONO OK</span>
           {% endif %}
         </div>

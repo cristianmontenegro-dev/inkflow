@@ -1,5 +1,9 @@
-"""Servicios de negocio e integraciones externas."""
-from services.almacenamiento import configurar_cloudinary, extension_valida, subir_imagen_flash
+"""Servicios de negocio e integraciones externas de InkFlow."""
+from services.almacenamiento import (
+    configurar_cloudinary,
+    extension_valida,
+    subir_imagen_flash,
+)
 from services.notificaciones import enviar_alerta_telegram
 from services.pagos import (
     generar_firma_integridad,
