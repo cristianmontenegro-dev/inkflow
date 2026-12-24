@@ -2,21 +2,37 @@
 .env
 *.env
 
-# Ignorar base de datos local y backups con datos
+# Ignorar bases de datos locales y backups con datos
 inkflow.db
 *.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
 backups/
 
-# Ignorar entorno virtual (si lo tienes)
+# Ignorar entornos virtuales
 venv/
 .venv/
 env/
 ENV/
 
-# Ignorar archivos de Python
+# Ignorar caches y artefactos de Python / testing / lint
 __pycache__/
 .pytest_cache/
+.ruff_cache/
 *.pyc
+*.pyo
+*.pyd
+.coverage
+htmlcov/
+
+# Ignorar archivos temporales y logs
+*.log
+*.tmp
+*.bak
+*.swp
 
 # Ignorar archivos del sistema
 .DS_Store

@@ -142,11 +142,11 @@ Cliente (/) → POST /reservar (validaciones + CSRF)
    python -c "import secrets; print(secrets.token_hex(32))"
    ```
 
-5. **Aplica las migraciones de Alembic:**
+5. **Aplica las migraciones de Alembic (vía Flask-Migrate):**
    ```bash
    python -m flask --app App db upgrade
    ```
-   *(Alternativa directa con Alembic usando la configuración del proyecto: `alembic -c migrations/alembic.ini upgrade head`.)*
+   *(Nota: `migrations/env.py` utiliza `current_app` de Flask-Migrate, por lo que las migraciones se ejecutan mediante Flask CLI en lugar de `alembic` independiente.)*
 
 6. **Arranca la aplicación:**
    ```bash
