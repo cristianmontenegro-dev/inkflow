@@ -37,7 +37,7 @@ InkFlow es una aplicación web modular construida con Flask (**Application Facto
 <img src="./admin.png" alt="Pantalla de login de InkFlow" width="850">
 
 ### Panel de administrador
-<img src="./admin.png" alt="Panel de administrador de InkFlow" width="850">
+<img src="https://github.com/user-attachments/assets/09d613d0-6d43-4042-85bf-44d3e937794b" alt="Panel de administrador de InkFlow" width="850">
 
 El panel administrativo (protegido en `/login`) incluye:
 
