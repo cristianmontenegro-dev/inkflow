@@ -1,6 +1,6 @@
 # 🖋️ InkFlow v2.0 — Reservas, Flashes y Cobros para Tatuadores
 
-> **El sistema SaaS de reservas, galería y cobros para tatuadores independientes.**  
+> **Aplicación web modular de reservas, galería de flashes y cobros para tatuadores independientes.**  
 > *Del primer trazo a tu primer cliente.*
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Visitar_App-e63946?style=for-the-badge&logo=render)](https://inkflow-fpcn.onrender.com)
@@ -11,23 +11,78 @@
 
 ## ¿Qué es InkFlow?
 
-InkFlow es una aplicación web modular construida con Flask (**Application Factory + Blueprints**) para resolver el caos de gestionar citas por Instagram DMs. Permite mostrar flashes en la nube, agendar citas sin solapamientos, cobrar depósitos vía **Wompi (con firma de integridad SHA-256 y Webhook automático)**, **Nequi**, **Daviplata** y **WhatsApp**, y administrar el negocio desde un panel protegido.
+InkFlow es una aplicación web modular construida con Flask (**Application Factory + Blueprints**) para resolver el caos de gestionar citas por mensajes directos. Permite mostrar flashes en la nube, agendar citas sin duplicados de fecha/hora, cobrar **depósito (30%)**, **saldo restante (70%)** o **pago total (100%)** vía **Wompi (con firma de integridad SHA-256 y Webhook idempotente)**, **Nequi**, **Daviplata** y **WhatsApp**, y administrar el negocio desde un panel protegido.
 
 ## Características Principales (v2.0)
 
-- **Arquitectura Modular y Persistencia Real**: Application Factory (`create_app`), Blueprints (`publico`, `auth`, `panel`, `webhooks`, `billing`, `superadmin`), **SQLAlchemy + Flask-Migrate (Alembic)** listo para **PostgreSQL** en producción.
-- **Pasarela Wompi con Firma + Webhook**: Generación dinámica de links de pago (`&signature:integrity=` con SHA-256) y endpoint `/webhook/wompi` para confirmar depósitos automáticamente al aprobarse la transacción.
-- **Pagos Locales y Cobro por WhatsApp**: Soporte para **Nequi**, **Daviplata/Llave** y link externo con copia en 1 clic, más mensaje de cobro prellenado para WhatsApp.
-- **Galería de Flash Interactiva**: Subida de imágenes a **Cloudinary** con vista ampliada *Lightbox* y pre-llenado de diseño en el formulario.
-- **Sistema de Reservas Inteligente**: Cálculo automático del 30% de depósito, bloqueo de fechas pasadas y prevención de horarios duplicados.
-- **Alertas por Telegram**: Notificación instantánea al chat del tatuador cuando entra una reserva nueva.
-- **Panel de Administrador**: Búsqueda avanzada, filtro por fecha, botones `POST` seguros con CSRF, **Chart.js 4.4.1** para ingresos en COP, historial y exportación a **Excel (`.csv` UTF-8 BOM)** y `.txt`.
-- **Portal de Cliente (`/mi-perfil`)**: Verificación dual (correo + WhatsApp), teléfono enmascarado (`•••• 1966`), límite de 5 intentos y barra de progreso de lealtad.
+- **Arquitectura Modular y Persistencia Real**: Application Factory (`create_app`), Blueprints (`publico`, `auth`, `panel`, `webhooks`, `billing`, `superadmin` — este último protegido como base reservada para evolución multi-tenant), **SQLAlchemy 2.0 + Flask-Migrate (Alembic)** listo para **PostgreSQL** en producción y **SQLite** en desarrollo/pruebas.
+- **Pasarela Wompi con Firma SHA-256 + Webhook Idempotente**: Generación dinámica de links de pago (`&signature:integrity=` con SHA-256) para depósito (`reserva_ID`), saldo (`saldo_reserva_ID`) y total (`total_reserva_ID`). El endpoint `/webhook/wompi` verifica checksum con `hmac.compare_digest` y evita duplicar actualizaciones ante reintentos.
+- **Pagos Locales y Cobro por WhatsApp**: Soporte para **Nequi**, **Daviplata/Llave** y link externo (validado con esquema `http/https`) con copia en 1 clic, más mensajes de cobro prellenados para WhatsApp (oculta botones sin método o sin llave Wompi configurada).
+- **Galería de Flash Interactiva**: Subida de imágenes a **Cloudinary** con validación de extensión (`png`, `jpg`, `jpeg`, `webp`), límite de 5 MB, vista ampliada *Lightbox* y pre-llenado del diseño en el formulario.
+- **Sistema de Reservas Inteligente**: Cálculo automático del 30% de depósito, validación de correo/fecha/hora, bloqueo de fechas pasadas y prevención de horarios duplicados en estado pendiente.
+- **Alertas por Telegram**: Notificación instantánea al chat del tatuador cuando entra una reserva nueva (si `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID` están configurados; si faltan, no rompe el flujo).
+- **Panel de Administrador**: Búsqueda y filtro por fecha, botones `POST` seguros con CSRF, **Chart.js 4.4.1** para ingresos en COP, historial, seguimiento de `saldo_pagado` y exportación a **Excel (`.csv` con UTF-8 BOM)** y `.txt`.
+- **Portal de Cliente (`/mi-perfil`)**: Verificación dual (correo + WhatsApp), teléfono enmascarado (`•••• 1966`), bloqueo tras 5 intentos fallidos, estado `ABONO OK` / `PAGADO 100%` y barra de progreso de lealtad.
+- **Operación y Respaldos**: Endpoint `/health` con verificación de BD (`America/Bogota`), scripts para migrar copia SQLite → ORM y backup/restore JSON (`docs/BACKUPS.md`), `Dockerfile`, `docker-compose.yml` y CI en GitHub Actions.
 - **Manejo de Errores con Marca**: Páginas personalizadas para `403`, `404`, `405` y `500`, y notificaciones unificadas con `_flash.html`.
+
+> **Nota de alcance real:** `superadmin` actualmente es un endpoint protegido (`403` sin sesión, respuesta JSON `disponible_en_fase_2` con sesión) y `billing` expone `/billing/estado` y `/billing/pagar/<id>` (redirección al checkout de depósito de Wompi). La gestión de múltiples tatuadores/suscripciones SaaS aún no está implementada en código.
+
+## Arquitectura y Estructura del Proyecto
+
+```text
+inkflow/
+├── App.py                     # Punto de entrada WSGI (gunicorn App:app) y arranque local
+├── app_factory.py             # Application Factory (create_app), seguridad y errores
+├── config.py                  # Configuraciones development, testing y production
+├── extensions.py              # Instancias globales: db, migrate, csrf
+├── models/                    # Modelos ORM SQLAlchemy (Reserva, Configuracion, Flash, Resena, Suscriptor)
+├── blueprints/
+│   ├── publico.py             # /, /reservar, /mi-perfil, /dejar-resena, /suscribirse, /health
+│   ├── auth.py                # /login (bloqueo tras 5 intentos + session.clear()), /logout
+│   ├── panel.py               # /admin, /editar, /completar, /pagar_deposito, /borrar, exports, flashes, config
+│   ├── webhooks.py            # /webhook/wompi (checksum SHA-256 + idempotencia)
+│   ├── billing.py             # /billing/estado, /billing/pagar/<id>
+│   └── superadmin.py          # /superadmin/ (stub protegido reservado para multi-tenant)
+├── services/
+│   ├── pagos.py               # Firma SHA-256 Wompi, URLs depósito/saldo/total, mensajes WhatsApp
+│   ├── almacenamiento.py      # Validación de extensión y carga segura a Cloudinary
+│   ├── notificaciones.py      # Alertas a Telegram Bot API
+│   └── tiempo.py              # Utilidades en zona horaria America/Bogota
+├── migrations/                # Migraciones Alembic (esquema inicial + saldo_pagado)
+├── scripts/                   # migrar_sqlite_a_db.py, backup_db.py, restore_db.py
+├── templates/                 # Vistas Jinja2 + _flash.html + 403/404/405/500
+├── static/                    # styles.css y js/main.js
+├── tests/test_app.py          # Suite Pytest (rutas, Wompi, idempotencia, auth, CSRF, backup)
+├── docs/BACKUPS.md            # Procedimiento de respaldo y restauración
+├── Dockerfile                 # Imagen Python 3.11-slim + Flask db upgrade + Gunicorn
+├── docker-compose.yml         # Entorno local con PostgreSQL 16
+└── .github/workflows/ci.yml   # CI: Ruff (sintaxis/bugs) + Pytest en Python 3.11
+```
+
+### Flujo de una Reserva y Pago
+
+```text
+Cliente (/) → POST /reservar (validaciones + CSRF)
+  → Guarda Reserva (pagado=False, saldo_pagado=False) + Alerta Telegram
+  → Muestra Nequi/Daviplata o link Wompi firmado (SHA-256: referencia + centavos + COP + secret)
+  → Panel (/admin): tatuador envía link por WhatsApp (depósito 30%, saldo 70% o total 100%)
+      └─ o marca depósito manualmente vía POST /pagar_deposito/<id>
+  → Wompi envía POST /webhook/wompi (exento de CSRF, validado por checksum SHA-256)
+      → Valida firma con hmac.compare_digest
+      → Actualiza pagado / saldo_pagado de forma idempotente (reintentos devuelven 200 duplicate=True)
+```
+
+## Decisiones Técnicas y Trade-offs
+
+1. **Application Factory + Blueprints (`publico`, `auth`, `panel`, `webhooks`, `billing`, `superadmin`)**: Separa responsabilidades, facilita crear apps aisladas en `pytest` y evita importaciones circulares. *Trade-off:* añade más archivos que un solo `App.py`, pero mejora mantenibilidad y pruebas.
+2. **Wompi con firma SHA-256 + Webhook idempotente**: Nunca se confía en la redirección del navegador para confirmar pagos; el monto se firma en servidor y el estado real cambia solo al validar `X-Event-Checksum` / `signature.checksum` con `hmac.compare_digest`. Si Wompi reintenta un evento, la ruta verifica si las banderas ya están en `True` y no duplica escrituras. *Trade-off:* exige configurar y rotar `WOMPI_INTEGRITY_SECRET` y `WOMPI_EVENT_SECRET`.
+3. **SQLite en desarrollo/tests + PostgreSQL en producción vía SQLAlchemy/Alembic**: Permite clonar y correr pruebas al instante sin instalar un motor de BD externo, manteniendo migraciones versionadas compatibles con PostgreSQL (Render/Neon) donde el disco efímero arriesga perder archivos SQLite. *Trade-off:* hay que probar diferencias de tipos/secuencias al migrar con `scripts/migrar_sqlite_a_db.py`.
+4. **Cloudinary para media + CSRF global (`Flask-WTF`)**: Delegar las imágenes a Cloudinary evita perder archivos en deploys con sistema de archivos efímero y reduce carga en Gunicorn. El CSRF global protege todos los formularios `POST` y solo `/webhook/wompi` usa `@csrf.exempt` porque se autentica con firma criptográfica. *Trade-off:* requiere credenciales externas para subir flashes.
 
 ## Stack Tecnológico
 
-- **Backend**: Python, Flask, Flask-SQLAlchemy, Flask-Migrate, Flask-WTF (CSRF), Gunicorn
+- **Backend**: Python 3.11+ (CI/Docker en 3.11; probado localmente hasta 3.14), Flask 3.0, Flask-SQLAlchemy, Flask-Migrate, SQLAlchemy 2.0.x, Flask-WTF (CSRF), Gunicorn
 - **Base de Datos**: PostgreSQL (producción) / SQLite (desarrollo y pruebas)
 - **Frontend**: HTML5, CSS3, JavaScript, Jinja2, Chart.js 4.4.1
 - **Integraciones**: Wompi (Checkout + Webhooks), Cloudinary, Telegram Bot API (`requests`), WhatsApp
@@ -38,16 +93,16 @@ InkFlow es una aplicación web modular construida con Flask (**Application Facto
 
 - **Protección CSRF (`Flask-WTF`)**: Activa en todos los formularios `POST` (`WTF_CSRF_ENABLED = False` únicamente en `TestingConfig`), con `@csrf.exempt` exclusivo para `/webhook/wompi` (autenticado por firma SHA-256).
 - **Rutas mutables solo por `POST`**: `/completar/<id>`, `/pagar_deposito/<id>`, `/borrar/<id>` y `/borrar_flash/<id>` rechazan peticiones `GET` (`405`).
-- **Variables de entorno estrictas**: En producción (`FLASK_ENV=production`) es obligatorio definir `SECRET_KEY` y `DATABASE_URL`; ninguna credencial vive en el código.
-- **Cabeceras y sesiones seguras**: `HttpOnly`, `SameSite=Lax`, `Secure` en producción, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy`.
+- **Cero secretos en código ni en logs**: En producción (`FLASK_ENV=production`) es obligatorio definir `SECRET_KEY` y `DATABASE_URL`; los logs de webhooks no imprimen secretos, prefijos ni cadenas firmadas.
+- **Autenticación y validaciones**: `session.clear()` al iniciar sesión (mitiga fijación de sesión), `secrets.compare_digest` en credenciales, bloqueo temporal tras 5 intentos fallidos tanto en `/login` (5 min) como en `/mi-perfil` (10 min), y validación de esquema `http/https` en `link_pago`.
+- **Cabeceras y cookies**: `HttpOnly`, `SameSite=Lax`, `Secure` en producción, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy`.
 
 ## Capturas de Pantalla
 
-### Página de Inicio y Reservas
-![Home](./home.png)
+### Panel de Administrador (Filtros, Reservas y Gráfico)
+![Panel de Administrador](./admin.png)
 
-### Panel de Administrador (Filtro y Reservas)
-![Admin](./admin.png)
+*(Nota: la captura de la vista pública no está incluida en este repositorio; se evita enlazar imágenes externas temporales.)*
 
 ## Cómo ejecutar este proyecto localmente
 
@@ -56,6 +111,7 @@ InkFlow es una aplicación web modular construida con Flask (**Application Facto
    git clone https://github.com/cristianmontenegro-dev/inkflow.git
    cd inkflow
    ```
+   *(Si clonaste o renombraste la carpeta localmente como `inflow-python`, entra en esa carpeta.)*
 
 2. **Crea y activa un entorno virtual (`venv`):**
    - **Windows (CMD):**
@@ -78,24 +134,37 @@ InkFlow es una aplicación web modular construida con Flask (**Application Facto
    ```bash
    pip install -r requirements.txt
    ```
+   *(Para lint local opcional: `pip install ruff`.)*
 
 4. **Configura tus variables de entorno:**
-   Copia `.env.example` a `.env` y completa tus claves. Genera `SECRET_KEY` con:
+   Copia `.env.example` a `.env` y completa tus propios valores (sin subir `.env` al repositorio). Genera `SECRET_KEY` con:
    ```bash
    python -c "import secrets; print(secrets.token_hex(32))"
    ```
 
-5. **Aplica migraciones y arranca la aplicación:**
+5. **Aplica las migraciones de Alembic:**
    ```bash
    python -m flask --app App db upgrade
+   ```
+   *(Alternativa directa con Alembic usando la configuración del proyecto: `alembic -c migrations/alembic.ini upgrade head`.)*
+
+6. **Arranca la aplicación:**
+   ```bash
    python App.py
    ```
-   *(También puedes levantar Flask + PostgreSQL 16 con `docker compose up --build`.)*
+   *(O levanta Flask + PostgreSQL 16 con `docker compose up --build`.)*
 
-6. **Abre en tu navegador:**
+7. **Abre en tu navegador:**
    - Landing pública: `http://localhost:5000`
    - Panel de administrador: `http://localhost:5000/login`
+   - Portal de cliente: `http://localhost:5000/mi-perfil`
    - Salud del sistema: `http://localhost:5000/health`
+
+8. **Ejecuta pruebas y lint:**
+   ```bash
+   ruff check App.py app_factory.py config.py extensions.py models/ blueprints/ services/ scripts/ tests/ --select E9,F63,F7,F82
+   python -m pytest -v
+   ```
 
 ## Variables de Entorno
 
@@ -120,12 +189,15 @@ InkFlow es una aplicación web modular construida con Flask (**Application Facto
 
 ## Despliegue en Render
 
-- **Build Command:** `pip install -r requirements.txt && flask db upgrade` *(o `python -m flask --app App db upgrade`)*
+- **Build Command:** `pip install -r requirements.txt && python -m flask --app App db upgrade`
 - **Start Command:** `gunicorn App:app` (definido en `Procfile`)
-- **Webhook en Wompi:** Configura la URL `https://inkflow-fpcn.onrender.com/webhook/wompi` en tu panel de Wompi (Eventos) junto con `WOMPI_EVENT_SECRET`.
+- **Webhook en Wompi:** Configura `https://inkflow-fpcn.onrender.com/webhook/wompi` en tu panel de Wompi (Eventos) junto con `WOMPI_EVENT_SECRET`.
+- **Backups:** Consulta [docs/BACKUPS.md](./docs/BACKUPS.md) para respaldar y restaurar datos en JSON o `pg_dump`.
 
-## Pruebas Automatizadas
+## Mi rol / Colaboración con IA
 
-```bash
-python -m pytest -v
-```
+Soy Cristian Montenegro, estudiante de desarrollo de software y autor del proyecto InkFlow. Utilicé asistentes de IA como apoyo para acelerar la refactorización modular, auditar el código y ampliar la suite de pruebas; sin embargo, la revisión de seguridad, la validación funcional y el criterio técnico se verificaron sobre el repositorio real:
+
+- **Detección y corrección de fuga en logs**: Se identificó y eliminó un log de depuración en `blueprints/webhooks.py` que exponía prefijos de `WOMPI_EVENT_SECRET` y la cadena concatenada usada para firmar, además de prefijos de checksums en advertencias.
+- **Endurecimiento de webhooks y pagos**: Se validaron tipos y campos requeridos en `_calcular_checksum_wompi`, comparación en tiempo constante con `hmac.compare_digest`, rechazo de referencias no positivas/malformadas (`400`) y no-op idempotente para reintentos de depósito, saldo y pago total.
+- **Auditoría de arranque y seguridad de formularios**: Se corrigieron `models/__init__.py` (contenía una importación incompleta con `SyntaxError`) y `services/__init__.py` (sobrescrito con el contenido del paquete de modelos), se añadió mitigación de fijación de sesión y límite de intentos en `/login`, validación de URLs `http/https` para enlaces de pago y tests automatizados que verifican que ningún secreto aparezca en logs.

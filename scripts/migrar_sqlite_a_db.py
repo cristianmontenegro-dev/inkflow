@@ -82,6 +82,7 @@ def migrar_desde_sqlite(ruta_sqlite: str, env_name: str | None = None) -> dict[s
                         precio=float(row["precio"] or 0),
                         deposito=float(row["deposito"] or 0),
                         pagado=bool(row["pagado"]),
+                        saldo_pagado=(bool(row["saldo_pagado"]) if "saldo_pagado" in keys else False),
                         estado=row["estado"] or "pendiente",
                         telefono=(row["telefono"] if "telefono" in keys else "") or "",
                     )

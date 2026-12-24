@@ -1,4 +1,5 @@
 """Blueprint de rutas públicas (landing, reservas, perfil de cliente, reseñas y salud)."""
+from datetime import datetime
 import re
 import time
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
@@ -10,6 +11,21 @@ from models import Configuracion, Flash, Resena, Reserva, Suscriptor
 from services import enviar_alerta_telegram, fecha_hoy_bogota, generar_url_wompi
 
 publico_bp = Blueprint("publico", __name__)
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_HORA_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _email_valido(email: str) -> bool:
+    return bool(email and len(email) <= 150 and _EMAIL_RE.match(email))
+
+
+def _fecha_valida(fecha: str) -> bool:
+    try:
+        datetime.strptime(fecha, "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
 
 
 @publico_bp.route("/")
@@ -44,6 +60,14 @@ def reservar():
 
     if not all([nombre, email, idea, fecha, hora]):
         flash("❌ Por favor completa todos los campos obligatorios.", "error")
+        return redirect(url_for("publico.inicio") + "#reservar")
+
+    if not _email_valido(email):
+        flash("❌ Ingresa un correo electrónico válido.", "error")
+        return redirect(url_for("publico.inicio") + "#reservar")
+
+    if not _fecha_valida(fecha) or not _HORA_RE.match(hora):
+        flash("❌ Ingresa una fecha (AAAA-MM-DD) y hora (HH:MM) válidas.", "error")
         return redirect(url_for("publico.inicio") + "#reservar")
 
     try:
@@ -184,8 +208,8 @@ def dejar_resena():
         except ValueError:
             estrellas = 5
 
-        if not email or not comentario:
-            flash("❌ Completa tu correo y tu comentario.", "error")
+        if not _email_valido(email) or not comentario:
+            flash("❌ Ingresa un correo válido y tu comentario.", "error")
             return redirect(url_for("publico.dejar_resena"))
 
         db.session.add(Resena(email=email, comentario=comentario, estrellas=estrellas))
@@ -199,7 +223,7 @@ def dejar_resena():
 @publico_bp.route("/suscribirse", methods=["POST"])
 def suscribirse():
     email = (request.form.get("email_suscriptor") or "").strip().lower()
-    if not email:
+    if not _email_valido(email):
         flash("❌ Ingresa un correo electrónico válido.", "error")
         return redirect(url_for("publico.inicio"))
 
