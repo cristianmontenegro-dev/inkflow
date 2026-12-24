@@ -1,4 +1,4 @@
-"""Servicios de negocio reutilizables de InkFlow."""
+"""Servicios de negocio e integraciones externas de InkFlow."""
 from services.almacenamiento import (
     configurar_cloudinary,
     extension_valida,
