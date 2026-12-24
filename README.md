@@ -96,3 +96,146 @@ inkflow/
 ├── Dockerfile                 # Imagen Python 3.11-slim + Flask db upgrade + Gunicorn
 ├── docker-compose.yml         # Entorno local con PostgreSQL 16
 └── .github/workflows/ci.yml   # CI: Ruff (sintaxis/bugs) + Pytest en Python 3.11
+```
+
+### Flujo de una Reserva y Pago
+
+```text
+Cliente (/) → POST /reservar (validaciones + CSRF)
+  → Guarda Reserva (pagado=False, saldo_pagado=False) + Alerta Telegram
+  → Muestra Nequi/Daviplata o link Wompi firmado (SHA-256: referencia + centavos + COP + secret)
+  → Panel (/admin): tatuador envía link por WhatsApp (depósito 30%, saldo 70% o total 100%)
+      └─ o marca depósito manualmente vía POST /pagar_deposito/<id>
+  → Wompi envía POST /webhook/wompi (exento de CSRF, validado por checksum SHA-256)
+      → Valida firma con hmac.compare_digest
+      → Actualiza pagado / saldo_pagado de forma idempotente (reintentos devuelven 200 duplicate=True)
+```
+
+## Decisiones Técnicas y Trade-offs
+
+1. **Application Factory + Blueprints (`publico`, `auth`, `panel`, `webhooks`, `billing`, `superadmin`)**: Separa responsabilidades, facilita crear apps aisladas en `pytest` y evita importaciones circulares. *Trade-off:* añade más archivos que un solo `App.py`, pero mejora mantenibilidad y pruebas.
+2. **Wompi con firma SHA-256 + Webhook idempotente**: Nunca se confía en la redirección del navegador para confirmar pagos; el monto se firma en servidor y el estado real cambia solo al validar `X-Event-Checksum` / `signature.checksum` con `hmac.compare_digest`. Si Wompi reintenta un evento, la ruta verifica si las banderas ya están en `True` y no duplica escrituras. *Trade-off:* exige configurar y rotar `WOMPI_INTEGRITY_SECRET` y `WOMPI_EVENT_SECRET`.
+3. **SQLite en desarrollo/tests + PostgreSQL en producción vía SQLAlchemy/Alembic**: Permite clonar y correr pruebas al instante sin instalar un motor de BD externo, manteniendo migraciones versionadas compatibles con PostgreSQL (Render/Neon) donde el disco efímero arriesga perder archivos SQLite. *Trade-off:* hay que probar diferencias de tipos/secuencias al migrar con `scripts/migrar_sqlite_a_db.py`.
+4. **Cloudinary para media + CSRF global (`Flask-WTF`)**: Delegar las imágenes a Cloudinary evita perder archivos en deploys con sistema de archivos efímero y reduce carga en Gunicorn. El CSRF global protege todos los formularios `POST` y solo `/webhook/wompi` usa `@csrf.exempt` porque se autentica con firma criptográfica. *Trade-off:* requiere credenciales externas para subir flashes.
+
+## Stack Tecnológico
+
+- **Backend**: Python 3.11+ (CI/Docker en 3.11; probado localmente hasta 3.14), Flask 3.0, Flask-SQLAlchemy, Flask-Migrate, SQLAlchemy 2.0.x, Flask-WTF (CSRF), Gunicorn
+- **Base de Datos**: PostgreSQL (producción) / SQLite (desarrollo y pruebas)
+- **Frontend**: HTML5, CSS3, JavaScript, Jinja2, Chart.js 4.4.1
+- **Integraciones**: Wompi (Checkout + Webhooks), Cloudinary, Telegram Bot API (`requests`), WhatsApp
+- **Testing & CI**: Pytest, Ruff, GitHub Actions, Docker Compose
+- **Despliegue**: Render
+
+## Seguridad Implementada
+
+- **Protección CSRF (`Flask-WTF`)**: Activa en todos los formularios `POST` (`WTF_CSRF_ENABLED = False` únicamente en `TestingConfig`), con `@csrf.exempt` exclusivo para `/webhook/wompi` (autenticado por firma SHA-256).
+- **Rutas mutables solo por `POST`**: `/completar/<id>`, `/pagar_deposito/<id>`, `/borrar/<id>` y `/borrar_flash/<id>` rechazan peticiones `GET` (`405`).
+- **Cero secretos en código ni en logs**: En producción (`FLASK_ENV=production`) es obligatorio definir `SECRET_KEY` y `DATABASE_URL`; los logs de webhooks no imprimen secretos, prefijos ni cadenas firmadas.
+- **Autenticación y validaciones**: `session.clear()` al iniciar sesión (mitiga fijación de sesión), `secrets.compare_digest` en credenciales, bloqueo temporal tras 5 intentos fallidos tanto en `/login` (5 min) como en `/mi-perfil` (10 min), y validación de esquema `http/https` en `link_pago`.
+- **Cabeceras y cookies**: `HttpOnly`, `SameSite=Lax`, `Secure` en producción, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy`.
+
+## Capturas de Pantalla
+
+### Panel de Administrador (Filtros, Reservas y Gráfico)
+![Panel de Administrador](./admin.png)
+
+*(Nota: la captura de la vista pública no está incluida en este repositorio; se evita enlazar imágenes externas temporales.)*
+
+## Cómo ejecutar este proyecto localmente
+
+1. **Clona el repositorio:**
+   ```bash
+   git clone https://github.com/cristianmontenegro-dev/inkflow.git
+   cd inkflow
+   ```
+   *(Si clonaste o renombraste la carpeta localmente como `inflow-python`, entra en esa carpeta.)*
+
+2. **Crea y activa un entorno virtual (`venv`):**
+   - **Windows (CMD):**
+     ```cmd
+     python -m venv venv
+     venv\Scripts\activate.bat
+     ```
+   - **Windows (PowerShell):**
+     ```powershell
+     python -m venv venv
+     .\venv\Scripts\Activate.ps1
+     ```
+   - **Mac / Linux:**
+     ```bash
+     python3 -m venv venv
+     source venv/bin/activate
+     ```
+
+3. **Instala las dependencias:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+   *(Para lint local opcional: `pip install ruff`.)*
+
+4. **Configura tus variables de entorno:**
+   Copia `.env.example` a `.env` y completa tus propios valores (sin subir `.env` al repositorio). Genera `SECRET_KEY` con:
+   ```bash
+   python -c "import secrets; print(secrets.token_hex(32))"
+   ```
+
+5. **Aplica las migraciones de Alembic (vía Flask-Migrate):**
+   ```bash
+   python -m flask --app App db upgrade
+   ```
+   *(Nota: `migrations/env.py` utiliza `current_app` de Flask-Migrate, por lo que las migraciones se ejecutan mediante Flask CLI en lugar de `alembic` independiente.)*
+
+6. **Arranca la aplicación:**
+   ```bash
+   python App.py
+   ```
+   *(O levanta Flask + PostgreSQL 16 con `docker compose up --build`.)*
+
+7. **Abre en tu navegador:**
+   - Landing pública: `http://localhost:5000`
+   - Panel de administrador: `http://localhost:5000/login`
+   - Portal de cliente: `http://localhost:5000/mi-perfil`
+   - Salud del sistema: `http://localhost:5000/health`
+
+8. **Ejecuta pruebas y lint:**
+   ```bash
+   ruff check App.py app_factory.py config.py extensions.py models/ blueprints/ services/ scripts/ tests/ --select E9,F63,F7,F82
+   python -m pytest -v
+   ```
+
+## Variables de Entorno
+
+| Variable | Descripción | Obligatoria |
+| :--- | :--- | :---: |
+| `SECRET_KEY` | Clave secreta para sesiones y CSRF de Flask | Sí |
+| `DATABASE_URL` | URL de conexión PostgreSQL (`postgresql://...`) | Sí (en prod) |
+| `ADMIN_USER` | Usuario para `/login` y `/admin` | Sí |
+| `ADMIN_PASS` | Contraseña del administrador | Sí |
+| `CLOUDINARY_CLOUD_NAME` | Cloud Name de Cloudinary | Sí (para flashes) |
+| `CLOUDINARY_API_KEY` | API Key de Cloudinary | Sí (para flashes) |
+| `CLOUDINARY_API_SECRET` | API Secret de Cloudinary | Sí (para flashes) |
+| `WOMPI_PUBLIC_KEY` | Llave pública de Wompi (`pub_test_...` / `pub_prod_...`) | No (para Wompi) |
+| `WOMPI_INTEGRITY_SECRET` | Secreto de integridad SHA-256 de Wompi | No (para Wompi) |
+| `WOMPI_EVENT_SECRET` | Secreto de eventos para validar Webhooks de Wompi | Sí (con Wompi en prod) |
+| `TELEGRAM_TOKEN` | Token del bot obtenido con `@BotFather` | No (recomendada) |
+| `TELEGRAM_CHAT_ID` | ID del chat de Telegram para alertas | No (recomendada) |
+| `DATABASE_PATH` | Ruta SQLite local si no hay `DATABASE_URL` | No |
+| `FLASK_ENV` | `development`, `testing` o `production` | No |
+| `FLASK_DEBUG` | `true` solo en local; `false` en producción | No |
+| `PORT` | Puerto HTTP del servidor (por defecto `5000`) | No |
+
+## Despliegue en Render
+
+- **Build Command:** `pip install -r requirements.txt && python -m flask --app App db upgrade`
+- **Start Command:** `gunicorn App:app` (definido en `Procfile`)
+- **Webhook en Wompi:** Configura `https://inkflow-fpcn.onrender.com/webhook/wompi` en tu panel de Wompi (Eventos) junto con `WOMPI_EVENT_SECRET`.
+- **Backups:** Consulta [docs/BACKUPS.md](./docs/BACKUPS.md) para respaldar y restaurar datos en JSON o `pg_dump`.
+
+## Mi rol / Colaboración con IA
+
+Soy Cristian Montenegro, estudiante de desarrollo de software y autor del proyecto InkFlow. Utilicé asistentes de IA como apoyo para acelerar la refactorización modular, auditar el código y ampliar la suite de pruebas; sin embargo, la revisión de seguridad, la validación funcional y el criterio técnico se verificaron sobre el repositorio real:
+
+- **Detección y corrección de fuga en logs**: Se identificó y eliminó un log de depuración en `blueprints/webhooks.py` que exponía prefijos de `WOMPI_EVENT_SECRET` y la cadena concatenada usada para firmar, además de prefijos de checksums en advertencias.
+- **Endurecimiento de webhooks y pagos**: Se validaron tipos y campos requeridos en `_calcular_checksum_wompi`, comparación en tiempo constante con `hmac.compare_digest`, rechazo de referencias no positivas/malformadas (`400`) y no-op idempotente para reintentos de depósito, saldo y pago total.
+- **Auditoría de arranque y seguridad de formularios**: Se corrigieron `models/__init__.py` (contenía una importación incompleta con `SyntaxError`) y `services/__init__.py` (sobrescrito con el contenido del paquete de modelos), se añadió mitigación de fijación de sesión y límite de intentos en `/login`, validación de URLs `http/https` para enlaces de pago y tests automatizados que verifican que ningún secreto aparezca en logs.
