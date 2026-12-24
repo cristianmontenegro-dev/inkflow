@@ -13,20 +13,58 @@
 
 InkFlow es una aplicación web modular construida con Flask (**Application Factory + Blueprints**) para resolver el caos de gestionar citas por mensajes directos. Permite mostrar flashes en la nube, agendar citas sin duplicados de fecha/hora, cobrar **depósito (30%)**, **saldo restante (70%)** o **pago total (100%)** vía **Wompi (con firma de integridad SHA-256 y Webhook idempotente)**, **Nequi**, **Daviplata** y **WhatsApp**, y administrar el negocio desde un panel protegido.
 
-## Características Principales (v2.0)
+> **Demo pública:** https://inkflow-fpcn.onrender.com  
+> Desplegada en el plan gratuito de Render: puede tardar hasta 1 minuto en despertar tras inactividad. El endpoint `/health` confirma el estado de la app y la base de datos.
 
-- **Arquitectura Modular y Persistencia Real**: Application Factory (`create_app`), Blueprints (`publico`, `auth`, `panel`, `webhooks`, `billing`, `superadmin` — este último protegido como base reservada para evolución multi-tenant), **SQLAlchemy 2.0 + Flask-Migrate (Alembic)** listo para **PostgreSQL** en producción y **SQLite** en desarrollo/pruebas.
-- **Pasarela Wompi con Firma SHA-256 + Webhook Idempotente**: Generación dinámica de links de pago (`&signature:integrity=` con SHA-256) para depósito (`reserva_ID`), saldo (`saldo_reserva_ID`) y total (`total_reserva_ID`). El endpoint `/webhook/wompi` verifica checksum con `hmac.compare_digest` y evita duplicar actualizaciones ante reintentos.
-- **Pagos Locales y Cobro por WhatsApp**: Soporte para **Nequi**, **Daviplata/Llave** y link externo (validado con esquema `http/https`) con copia en 1 clic, más mensajes de cobro prellenados para WhatsApp (oculta botones sin método o sin llave Wompi configurada).
-- **Galería de Flash Interactiva**: Subida de imágenes a **Cloudinary** con validación de extensión (`png`, `jpg`, `jpeg`, `webp`), límite de 5 MB, vista ampliada *Lightbox* y pre-llenado del diseño en el formulario.
-- **Sistema de Reservas Inteligente**: Cálculo automático del 30% de depósito, validación de correo/fecha/hora, bloqueo de fechas pasadas y prevención de horarios duplicados en estado pendiente.
-- **Alertas por Telegram**: Notificación instantánea al chat del tatuador cuando entra una reserva nueva (si `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID` están configurados; si faltan, no rompe el flujo).
-- **Panel de Administrador**: Búsqueda y filtro por fecha, botones `POST` seguros con CSRF, **Chart.js 4.4.1** para ingresos en COP, historial, seguimiento de `saldo_pagado` y exportación a **Excel (`.csv` con UTF-8 BOM)** y `.txt`.
-- **Portal de Cliente (`/mi-perfil`)**: Verificación dual (correo + WhatsApp), teléfono enmascarado (`•••• 1966`), bloqueo tras 5 intentos fallidos, estado `ABONO OK` / `PAGADO 100%` y barra de progreso de lealtad.
-- **Operación y Respaldos**: Endpoint `/health` con verificación de BD (`America/Bogota`), scripts para migrar copia SQLite → ORM y backup/restore JSON (`docs/BACKUPS.md`), `Dockerfile`, `docker-compose.yml` y CI en GitHub Actions.
-- **Manejo de Errores con Marca**: Páginas personalizadas para `403`, `404`, `405` y `500`, y notificaciones unificadas con `_flash.html`.
+## Características principales (v2.0)
+
+- **Arquitectura modular y persistencia real:** Application Factory (`create_app`), Blueprints (`publico`, `auth`, `panel`, `webhooks`, `billing`, `superadmin` — este último protegido como base reservada para evolución multi-tenant), **SQLAlchemy 2.0 + Flask-Migrate (Alembic)** listo para **PostgreSQL** en producción y **SQLite** en desarrollo/pruebas.
+- **Pasarela Wompi con firma + webhook idempotente:** generación dinámica de links de pago (`&signature:integrity=` con SHA-256) para depósito (`reserva_ID`), saldo (`saldo_reserva_ID`) y total (`total_reserva_ID`). El endpoint `/webhook/wompi` verifica checksum con `hmac.compare_digest` y evita duplicar actualizaciones ante reintentos.
+- **Pagos locales y cobro por WhatsApp:** soporte para **Nequi**, **Daviplata/Llave** y link externo (validado con esquema `http/https`) con copia en 1 clic, más mensajes de cobro prellenados para WhatsApp (oculta botones sin método o sin llave Wompi configurada).
+- **Galería de flash interactiva:** subida de imágenes a **Cloudinary** con validación de extensión (`png`, `jpg`, `jpeg`, `webp`), límite de 5 MB, vista ampliada *Lightbox* y pre-llenado del diseño en el formulario.
+- **Sistema de reservas inteligente:** cálculo automático del 30% de depósito, validación de correo/fecha/hora, bloqueo de fechas pasadas y prevención de horarios duplicados en estado pendiente.
+- **Alertas por Telegram:** notificación instantánea al chat del tatuador cuando entra una reserva nueva (si `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID` están configurados; si faltan, no rompe el flujo).
+- **Panel de administrador:** métricas en tiempo real, búsqueda y filtro por fecha, botones `POST` seguros con CSRF, **Chart.js 4.4.1** para ingresos en COP, historial, seguimiento de `saldo_pagado`, modo oscuro y exportación a **CSV (UTF-8 BOM)** y `.txt`.
+- **Portal de cliente (`/mi-perfil`):** verificación dual (correo + WhatsApp), teléfono enmascarado (`•••• 1966`), bloqueo tras 5 intentos fallidos, estado `ABONO OK` / `PAGADO 100%` y barra de progreso de lealtad.
+- **Operación y respaldos:** endpoint `/health` con verificación de BD (`America/Bogota`), scripts para migrar copia SQLite → ORM y backup/restore JSON (`docs/BACKUPS.md`), `Dockerfile`, `docker-compose.yml` y CI en GitHub Actions.
+- **Manejo de errores con marca:** páginas personalizadas para `403`, `404`, `405` y `500`, y notificaciones unificadas con `_flash.html`.
 
 > **Nota de alcance real:** `superadmin` actualmente es un endpoint protegido (`403` sin sesión, respuesta JSON `disponible_en_fase_2` con sesión) y `billing` expone `/billing/estado` y `/billing/pagar/<id>` (redirección al checkout de depósito de Wompi). La gestión de múltiples tatuadores/suscripciones SaaS aún no está implementada en código.
+
+## Capturas de pantalla
+
+### Login de administrador
+<img src="./admin.png" alt="Pantalla de login de InkFlow" width="850">
+
+### Panel de administrador
+<img src="./admin.png" alt="Panel de administrador de InkFlow" width="850">
+
+El panel administrativo (protegido en `/login`) incluye:
+
+- **Resumen del negocio:** citas pendientes, tatuajes completados, ingresos totales en COP y lista VIP.
+- **Historial de ingresos:** gráfica interactiva con Chart.js.
+- **Búsqueda y filtro por fecha** de citas.
+- **Gestión de cada cita:** diseño elegido, fecha/hora, datos de contacto, desglose de **Total / Depósito (30%) / Saldo / Pagado**, barra de progreso y acciones seguras por `POST` (editar, completar, eliminar).
+- **Exportación** de datos a Excel (`.csv` UTF-8 BOM) y `.txt`.
+- **Gestión de flashes:** subida de nuevos diseños a Cloudinary y eliminación desde la galería.
+- **Modo oscuro** y cierre de sesión seguro.
+
+## Cómo funciona
+
+### Flujo del cliente
+1. Entra a la landing y ve los flashes disponibles.
+2. Selecciona un diseño y agenda una fecha.
+3. El sistema calcula el 30% de depósito, bloquea fechas pasadas y evita horarios duplicados.
+4. Paga con Wompi (link con firma SHA-256 y webhook) o con Nequi / Daviplata / WhatsApp.
+5. Recibe confirmación y puede consultar su perfil en `/mi-perfil`.
+
+### Flujo del administrador
+1. Entra a `/login` con credenciales privadas.
+2. Consulta el resumen de citas e ingresos en el panel.
+3. Busca o filtra reservas por fecha.
+4. Gestiona pagos, estados y elimina registros mediante formularios `POST` con CSRF.
+5. Sube nuevos flashes a la galería y exporta el historial a CSV/TXT.
+6. Recibe alertas por Telegram cuando entra una reserva nueva.
 
 ## Arquitectura y Estructura del Proyecto
 
@@ -57,6 +95,7 @@ inkflow/
 ├── docs/BACKUPS.md            # Procedimiento de respaldo y restauración
 ├── Dockerfile                 # Imagen Python 3.11-slim + Flask db upgrade + Gunicorn
 ├── docker-compose.yml         # Entorno local con PostgreSQL 16
+<<<<<<< HEAD
 └── .github/workflows/ci.yml   # CI: Ruff (sintaxis/bugs) + Pytest en Python 3.11
 ```
 
@@ -201,3 +240,6 @@ Soy Cristian Montenegro, estudiante de desarrollo de software y autor del proyec
 - **Detección y corrección de fuga en logs**: Se identificó y eliminó un log de depuración en `blueprints/webhooks.py` que exponía prefijos de `WOMPI_EVENT_SECRET` y la cadena concatenada usada para firmar, además de prefijos de checksums en advertencias.
 - **Endurecimiento de webhooks y pagos**: Se validaron tipos y campos requeridos en `_calcular_checksum_wompi`, comparación en tiempo constante con `hmac.compare_digest`, rechazo de referencias no positivas/malformadas (`400`) y no-op idempotente para reintentos de depósito, saldo y pago total.
 - **Auditoría de arranque y seguridad de formularios**: Se corrigieron `models/__init__.py` (contenía una importación incompleta con `SyntaxError`) y `services/__init__.py` (sobrescrito con el contenido del paquete de modelos), se añadió mitigación de fijación de sesión y límite de intentos en `/login`, validación de URLs `http/https` para enlaces de pago y tests automatizados que verifican que ningún secreto aparezca en logs.
+=======
+└── .github/workflows/ci.yml   # CI: Ruff (sintaxis/bugs) + Pytest en Python 3.11
+>>>>>>> ea1a1b6e873bc6d3d6e7f799f519e484a9b3c6d2
