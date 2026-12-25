@@ -5,11 +5,13 @@ import shutil
 import sqlite3
 import sys
 from unittest.mock import patch
+
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app_factory import create_app
+from blueprints.webhooks import _calcular_checksum_wompi
 from config import normalizar_database_url
 from extensions import db
 from models import Configuracion, Reserva
@@ -23,7 +25,6 @@ from services.pagos import (
     generar_url_wompi_total,
     link_whatsapp_pago,
 )
-from blueprints.webhooks import _calcular_checksum_wompi
 
 
 @pytest.fixture
@@ -275,7 +276,7 @@ def test_wompi_signature_url_billing_and_whatsapp(client, monkeypatch):
         reserva = Reserva.query.filter_by(email="valeria@test.com").first()
         reserva_id = reserva.id
         config = Configuracion.obtener_o_crear()
-        esperado = hashlib.sha256(f"reserva_{reserva_id}6000000COPtest_integrity_secret".encode("utf-8")).hexdigest()
+        esperado = hashlib.sha256(f"reserva_{reserva_id}6000000COPtest_integrity_secret".encode()).hexdigest()
         assert generar_firma_integridad(f"reserva_{reserva_id}", 6000000, "COP") == esperado
 
         url_wompi = generar_url_wompi(reserva)
@@ -321,7 +322,7 @@ def test_wompi_webhook_approved_and_signature_validation(client, monkeypatch):
     assert bad.status_code == 401
 
     # 2. Firma válida -> 200 y reserva.pagado == True
-    firma_ok = hashlib.sha256(f"1700000000{raw_body}evt_secret_prod".encode("utf-8")).hexdigest()
+    firma_ok = hashlib.sha256(f"1700000000{raw_body}evt_secret_prod".encode()).hexdigest()
     ok = client.post(
         "/webhook/wompi",
         data=raw_body,
@@ -407,7 +408,7 @@ def test_wompi_checksum_algorithm_types_and_no_secret_leak(client, monkeypatch, 
         "timestamp": 1700000123,
     }
     esperado = hashlib.sha256(
-        f"tx_12345APPROVED75000001700000123{secreto_prueba}".encode("utf-8")
+        f"tx_12345APPROVED75000001700000123{secreto_prueba}".encode()
     ).hexdigest()
     assert _calcular_checksum_wompi(payload, secreto_prueba) == esperado
 

@@ -1,6 +1,7 @@
 """Servicio de notificaciones (Telegram)."""
 import logging
 import os
+
 import requests
 
 logger = logging.getLogger("inkflow.notificaciones")

@@ -1,8 +1,18 @@
 """Blueprint de rutas públicas (landing, reservas, perfil de cliente, reseñas y salud)."""
-from datetime import datetime
 import re
 import time
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
+from datetime import datetime
+
+from flask import (
+    Blueprint,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from sqlalchemy import func, text
 from sqlalchemy.exc import IntegrityError
 

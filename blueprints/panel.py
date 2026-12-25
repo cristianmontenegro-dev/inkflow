@@ -1,11 +1,21 @@
 """Blueprint del panel privado del tatuador."""
 import csv
-from datetime import datetime
 import io
 import re
+from datetime import datetime
 from functools import wraps
 from urllib.parse import urlparse
-from flask import Blueprint, Response, flash, redirect, render_template, request, session, url_for
+
+from flask import (
+    Blueprint,
+    Response,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from sqlalchemy import func, or_
 
 from extensions import db

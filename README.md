@@ -92,7 +92,9 @@ inkflow/
 ├── templates/                 # Vistas Jinja2 + _flash.html + 403/404/405/500
 ├── static/                    # styles.css y js/main.js
 ├── tests/test_app.py          # Suite Pytest (rutas, Wompi, idempotencia, auth, CSRF, backup)
-├── docs/BACKUPS.md            # Procedimiento de respaldo y restauración
+├── docs/
+│   ├── BACKUPS.md             # Procedimiento de respaldo y restauración
+│   └── INTERVIEW_DEFENSE.md   # Guía técnica de defensa en entrevista (10 Q&A)
 ├── Dockerfile                 # Imagen Python 3.11-slim + Flask db upgrade + Gunicorn
 ├── docker-compose.yml         # Entorno local con PostgreSQL 16
 └── .github/workflows/ci.yml   # CI: Ruff (sintaxis/bugs) + Pytest en Python 3.11
@@ -134,13 +136,6 @@ Cliente (/) → POST /reservar (validaciones + CSRF)
 - **Cero secretos en código ni en logs**: En producción (`FLASK_ENV=production`) es obligatorio definir `SECRET_KEY` y `DATABASE_URL`; los logs de webhooks no imprimen secretos, prefijos ni cadenas firmadas.
 - **Autenticación y validaciones**: `session.clear()` al iniciar sesión (mitiga fijación de sesión), `secrets.compare_digest` en credenciales, bloqueo temporal tras 5 intentos fallidos tanto en `/login` (5 min) como en `/mi-perfil` (10 min), y validación de esquema `http/https` en `link_pago`.
 - **Cabeceras y cookies**: `HttpOnly`, `SameSite=Lax`, `Secure` en producción, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy`.
-
-## Capturas de Pantalla
-
-### Panel de Administrador (Filtros, Reservas y Gráfico)
-![Panel de Administrador](./admin.png)
-
-*(Nota: la captura de la vista pública no está incluida en este repositorio; se evita enlazar imágenes externas temporales.)*
 
 ## Cómo ejecutar este proyecto localmente
 
@@ -231,6 +226,7 @@ Cliente (/) → POST /reservar (validaciones + CSRF)
 - **Start Command:** `gunicorn App:app` (definido en `Procfile`)
 - **Webhook en Wompi:** Configura `https://inkflow-fpcn.onrender.com/webhook/wompi` en tu panel de Wompi (Eventos) junto con `WOMPI_EVENT_SECRET`.
 - **Backups:** Consulta [docs/BACKUPS.md](./docs/BACKUPS.md) para respaldar y restaurar datos en JSON o `pg_dump`.
+- **Defensa técnica (entrevista):** Consulta [docs/INTERVIEW_DEFENSE.md](./docs/INTERVIEW_DEFENSE.md) con 10 preguntas y respuestas sobre la arquitectura, seguridad e idempotencia del proyecto.
 
 ## Mi rol / Colaboración con IA
 

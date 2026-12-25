@@ -1,5 +1,6 @@
 """Servicio de almacenamiento de imágenes en Cloudinary."""
 import os
+
 import cloudinary
 import cloudinary.uploader
 

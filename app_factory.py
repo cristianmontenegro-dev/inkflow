@@ -1,19 +1,20 @@
 """Application Factory de InkFlow."""
 import logging
 import os
+
 from dotenv import load_dotenv
 from flask import Flask, flash, redirect, render_template, session, url_for
 
-from extensions import db, migrate, csrf
+import models  # noqa: F401 - asegura registro de modelos para Flask-Migrate
 from blueprints import registrar_blueprints
 from config import CONFIG_BY_ENV, _sqlite_uri_desde_ruta, normalizar_database_url
-import models  # noqa: F401 - asegura registro de modelos para Flask-Migrate
+from extensions import csrf, db, migrate
 from services import (
     configurar_cloudinary,
     limpiar_telefono_wa,
     link_whatsapp_pago,
     link_whatsapp_saldo,
-    link_whatsapp_total,   # <-- NUEVO: cobro 100%
+    link_whatsapp_total,  # <-- NUEVO: cobro 100%
     mensaje_cobro_wa,
     tiene_metodo_pago,
 )

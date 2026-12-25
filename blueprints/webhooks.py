@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import logging
 import os
+
 from flask import Blueprint, current_app, jsonify, request
 
 from extensions import csrf, db
